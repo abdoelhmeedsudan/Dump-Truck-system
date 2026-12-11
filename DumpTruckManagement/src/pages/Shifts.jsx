@@ -2,16 +2,21 @@ import React, { useState, useEffect } from 'react'
 import { Formik, Form } from 'formik'
 import * as Yup from 'yup'
 import FormField from '../components/FormField'
+import { FormSection, FormError, FormActions, FocusFirstError } from '../components/FormLayout'
+import { optionalText, requiredSelect, dateField, toText } from '../utils/validation'
 import Modal from '../components/Modal'
+import { notify } from '../components/notify'
+import FilterBar from '../components/FilterBar'
 import Pagination from '../components/Pagination'
 import { shiftApi, extractPaginatedData, extractObjectFromResponse } from '../services/apiService'
-import { useSites } from '../hooks/useLookups'
+import { useSites, lookupName, renderLookupOptions } from '../hooks/useLookups'
 import '../pages/styles.css'
 
+// Shift.Notes is nvarchar(50) NOT NULL in the database
 const validationSchema = Yup.object({
-  shiftDate: Yup.string().required('مطلوب'),
-  siteId: Yup.string().required('مطلوب'),
-  notes: Yup.string()
+  shiftDate: dateField(),
+  siteId: requiredSelect('اختر الموقع'),
+  notes: optionalText(50)
 })
 
 export default function Shifts() {
@@ -21,6 +26,7 @@ export default function Shifts() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const { sites } = useSites()
+  const [filters, setFilters] = useState({ siteId: '', fromDate: '', toDate: '' })
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
@@ -35,13 +41,14 @@ export default function Shifts() {
 
   useEffect(() => {
     loadData()
-  }, [currentPage])
+  }, [currentPage, filters])
 
   async function loadData() {
     try {
       setLoading(true)
       setError(null)
       const data = await shiftApi.getAll({
+        ...filters,
         pageNumber: currentPage,
         pageSize: pageSize
       })
@@ -56,20 +63,23 @@ export default function Shifts() {
     }
   }
 
-  async function handleSubmit(values, { resetForm, setSubmitting }) {
+  async function handleSubmit(values, { resetForm, setSubmitting, setStatus }) {
     try {
-      setError(null)
+      setStatus(null)
+      // Notes is a NOT NULL column: send '' rather than null
+      const data = { ...values, notes: toText(values.notes) }
       if (editingItem) {
-        await shiftApi.update({ ...values, id: editingItem.id })
+        await shiftApi.update({ ...data, id: editingItem.id })
       } else {
-        await shiftApi.create(values)
+        await shiftApi.create(data)
       }
       await loadData()
+      notify('تم الحفظ بنجاح')
       resetForm()
       setIsModalOpen(false)
       setEditingItem(null)
     } catch (err) {
-      setError(err.message || 'حدث خطأ أثناء الحفظ')
+      setStatus(err.message || 'حدث خطأ أثناء الحفظ')
       setSubmitting(false)
     }
   }
@@ -100,6 +110,7 @@ export default function Shifts() {
         setError(null)
         await shiftApi.delete(id)
         await loadData()
+        notify('تم الحذف بنجاح')
       } catch (err) {
         setError(err.message || 'حدث خطأ أثناء الحذف')
       }
@@ -124,10 +135,7 @@ export default function Shifts() {
     }
   }
 
-  function getSiteName(siteId) {
-    const site = sites.find(s => s.id === siteId)
-    return site ? site.name : siteId
-  }
+  const getSiteName = (id) => lookupName(sites, id)
 
   return (
     <div className="page">
@@ -146,6 +154,11 @@ export default function Shifts() {
             + إضافة وردية جديدة
           </button>
         </div>
+        <FilterBar
+          fields={[{ name: 'siteId', label: 'الموقع', type: 'select', options: sites }, { name: 'fromDate', label: 'من تاريخ', type: 'date' }, { name: 'toDate', label: 'إلى تاريخ', type: 'date' }]}
+          values={filters}
+          onChange={v => { setCurrentPage(1); setFilters(v) }}
+        />
 
         <div className="table-container">
           {loading ? (
@@ -202,6 +215,7 @@ export default function Shifts() {
         isOpen={isModalOpen}
         onClose={handleClose}
         title={editingItem ? 'تعديل وردية' : 'إضافة وردية جديدة'}
+        size="sm"
       >
         <Formik
           initialValues={editingItem || initialValues}
@@ -209,30 +223,19 @@ export default function Shifts() {
           onSubmit={handleSubmit}
           enableReinitialize
         >
-          {({ isSubmitting }) => (
-            <Form>
-              <div className="form-grid">
-                <FormField name="shiftDate" type="date" label="تاريخ الوردية / Shift Date" />
-                <FormField name="siteId" type="select" label="الموقع / Site">
+          {({ values }) => (
+            <Form noValidate>
+              <FormError />
+              <FocusFirstError />
+              <FormSection>
+                <FormField name="shiftDate" type="date" label="تاريخ الوردية" required autoFocus />
+                <FormField name="siteId" type="select" label="الموقع" required hint="وردية واحدة لكل موقع في اليوم">
                   <option value="">اختر الموقع</option>
-                  {sites.map(site => (
-                    <option key={site.id} value={site.id}>{site.name}</option>
-                  ))}
+                  {renderLookupOptions(sites, values.siteId)}
                 </FormField>
-              </div>
-
-              <div className="form-grid" style={{ gridTemplateColumns: '1fr', marginTop: '1rem' }}>
-                <FormField name="notes" type="textarea" label="ملاحظات / Notes" rows="3" />
-              </div>
-
-              <div className="actions">
-                <button type="button" onClick={handleClose} className="secondary">
-                  إلغاء
-                </button>
-                <button type="submit" disabled={isSubmitting} className="primary">
-                  {editingItem ? 'حفظ التعديلات' : 'إضافة وردية'}
-                </button>
-              </div>
+                <FormField name="notes" label="ملاحظات" maxLength={50} full placeholder="ملاحظة قصيرة (اختياري)" />
+              </FormSection>
+              <FormActions onCancel={handleClose} submitLabel={editingItem ? 'حفظ التعديلات' : 'إضافة الوردية'} />
             </Form>
           )}
         </Formik>

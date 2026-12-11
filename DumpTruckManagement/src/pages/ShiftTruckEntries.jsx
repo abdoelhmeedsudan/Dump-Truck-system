@@ -2,19 +2,24 @@ import React, { useState, useEffect } from 'react'
 import { Formik, Form } from 'formik'
 import * as Yup from 'yup'
 import FormField from '../components/FormField'
+import { FormSection, FormError, FormActions, FocusFirstError } from '../components/FormLayout'
+import { optionalText, requiredSelect, amount, wholeNumber, toText, toNumber } from '../utils/validation'
 import Modal from '../components/Modal'
+import { notify } from '../components/notify'
+import FilterBar from '../components/FilterBar'
 import Pagination from '../components/Pagination'
-import { shiftTruckEntryApi, shiftApi, extractPaginatedData, extractObjectFromResponse, extractArrayFromResponse } from '../services/apiService'
-import { useSites, useDumpTrucks, useDrivers } from '../hooks/useLookups'
+import { shiftTruckEntryApi, extractPaginatedData, extractObjectFromResponse } from '../services/apiService'
+import { useShifts, useDumpTrucks, useDrivers, lookupName, renderLookupOptions, useSites } from '../hooks/useLookups'
 import '../pages/styles.css'
 
+// ShiftTruckEntry.Notes is nvarchar(50); TripUnitPrice decimal(10,2)
 const validationSchema = Yup.object({
-  shiftId: Yup.string().required('مطلوب'),
-  dumpTruckId: Yup.string().required('مطلوب'),
-  driverId: Yup.string().required('مطلوب'),
-  tripsCount: Yup.number().required('مطلوب').min(0, 'يجب أن يكون أكبر من أو يساوي صفر'),
-  tripUnitPrice: Yup.number().required('مطلوب').min(0, 'يجب أن يكون أكبر من أو يساوي صفر'),
-  notes: Yup.string()
+  shiftId: requiredSelect('اختر الوردية'),
+  dumpTruckId: requiredSelect('اختر القلاب'),
+  driverId: Yup.string().nullable(),
+  tripsCount: wholeNumber({ required: true, max: 10000 }),
+  tripUnitPrice: amount({ required: true }),
+  notes: optionalText(50)
 })
 
 export default function ShiftTruckEntries() {
@@ -23,10 +28,11 @@ export default function ShiftTruckEntries() {
   const [editingItem, setEditingItem] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [shifts, setShifts] = useState([])
-  const { sites } = useSites()
+  const { shifts } = useShifts()
   const { dumpTrucks } = useDumpTrucks()
   const { drivers } = useDrivers()
+  const { sites } = useSites()
+  const [filters, setFilters] = useState({ siteId: '', dumpTruckId: '', driverId: '', fromDate: '', toDate: '' })
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
@@ -44,23 +50,14 @@ export default function ShiftTruckEntries() {
 
   useEffect(() => {
     loadData()
-    loadShifts()
-  }, [currentPage])
-
-  async function loadShifts() {
-    try {
-      const data = await shiftApi.getAll()
-      setShifts(extractArrayFromResponse(data))
-    } catch (err) {
-      console.error('Error loading shifts:', err)
-    }
-  }
+  }, [currentPage, filters])
 
   async function loadData() {
     try {
       setLoading(true)
       setError(null)
       const data = await shiftTruckEntryApi.getAll({
+        ...filters,
         pageNumber: currentPage,
         pageSize: pageSize
       })
@@ -75,13 +72,15 @@ export default function ShiftTruckEntries() {
     }
   }
 
-  async function handleSubmit(values, { resetForm, setSubmitting }) {
+  async function handleSubmit(values, { resetForm, setSubmitting, setStatus }) {
     try {
-      setError(null)
+      setStatus(null)
       const submitData = {
         ...values,
-        tripsCount: Number.parseInt(values.tripsCount) || 0,
-        tripUnitPrice: Number.parseFloat(values.tripUnitPrice) || 0
+        driverId: values.driverId || null,
+        tripsCount: toNumber(values.tripsCount),
+        tripUnitPrice: toNumber(values.tripUnitPrice),
+        notes: toText(values.notes, null)
       }
       if (editingItem) {
         await shiftTruckEntryApi.update({ ...submitData, id: editingItem.id })
@@ -89,11 +88,12 @@ export default function ShiftTruckEntries() {
         await shiftTruckEntryApi.create(submitData)
       }
       await loadData()
+      notify('تم الحفظ بنجاح')
       resetForm()
       setIsModalOpen(false)
       setEditingItem(null)
     } catch (err) {
-      setError(err.message || 'حدث خطأ أثناء الحفظ')
+      setStatus(err.message || 'حدث خطأ أثناء الحفظ')
       setSubmitting(false)
     }
   }
@@ -126,6 +126,7 @@ export default function ShiftTruckEntries() {
         setError(null)
         await shiftTruckEntryApi.delete(id)
         await loadData()
+        notify('تم الحذف بنجاح')
       } catch (err) {
         setError(err.message || 'حدث خطأ أثناء الحذف')
       }
@@ -150,22 +151,9 @@ export default function ShiftTruckEntries() {
     }
   }
 
-  function getShiftName(shiftId) {
-    const shift = shifts.find(s => s.id === shiftId)
-    if (!shift) return shiftId
-    const site = sites.find(s => s.id === shift.siteId)
-    return site ? `${shift.shiftDate} - ${site.name}` : shift.shiftDate
-  }
-
-  function getDumpTruckName(dumpTruckId) {
-    const truck = dumpTrucks.find(t => t.id === dumpTruckId)
-    return truck ? truck.truckNumber : dumpTruckId
-  }
-
-  function getDriverName(driverId) {
-    const driver = drivers.find(d => d.id === driverId)
-    return driver ? driver.fullName : driverId
-  }
+  const getShiftName = (id) => lookupName(shifts, id)
+  const getDumpTruckName = (id) => lookupName(dumpTrucks, id)
+  const getDriverName = (id) => lookupName(drivers, id)
 
   return (
     <div className="page">
@@ -184,6 +172,11 @@ export default function ShiftTruckEntries() {
             + إضافة تشغيل جديد
           </button>
         </div>
+        <FilterBar
+          fields={[{ name: 'siteId', label: 'الموقع', type: 'select', options: sites }, { name: 'dumpTruckId', label: 'القلاب', type: 'select', options: dumpTrucks }, { name: 'driverId', label: 'السائق', type: 'select', options: drivers }, { name: 'fromDate', label: 'من تاريخ', type: 'date' }, { name: 'toDate', label: 'إلى تاريخ', type: 'date' }]}
+          values={filters}
+          onChange={v => { setCurrentPage(1); setFilters(v) }}
+        />
 
         <div className="table-container">
           {loading ? (
@@ -253,47 +246,30 @@ export default function ShiftTruckEntries() {
           onSubmit={handleSubmit}
           enableReinitialize
         >
-          {({ isSubmitting }) => (
-            <Form>
-              <div className="form-grid">
-                <FormField name="shiftId" type="select" label="الوردية / Shift">
+          {({ values }) => (
+            <Form noValidate>
+              <FormError />
+              <FocusFirstError />
+              <FormSection title="الوردية والقلاب">
+                <FormField name="shiftId" type="select" label="الوردية" required autoFocus full>
                   <option value="">اختر الوردية</option>
-                  {shifts.map(shift => {
-                    const site = sites.find(s => s.id === shift.siteId)
-                    const displayName = site ? `${shift.shiftDate} - ${site.name}` : shift.shiftDate
-                    return (
-                      <option key={shift.id} value={shift.id}>{displayName}</option>
-                    )
-                  })}
+                  {renderLookupOptions(shifts, values.shiftId)}
                 </FormField>
-                <FormField name="dumpTruckId" type="select" label="القلاب / Dump Truck">
+                <FormField name="dumpTruckId" type="select" label="القلاب" required hint="القلابات غير النشطة أو تحت الصيانة غير متاحة">
                   <option value="">اختر القلاب</option>
-                  {dumpTrucks.map(truck => (
-                    <option key={truck.id} value={truck.id}>{truck.truckNumber}</option>
-                  ))}
+                  {renderLookupOptions(dumpTrucks, values.dumpTruckId)}
                 </FormField>
-                <FormField name="driverId" type="select" label="السائق / Driver">
-                  <option value="">اختر السائق</option>
-                  {drivers.filter(d => d.isActive).map(driver => (
-                    <option key={driver.id} value={driver.id}>{driver.fullName}</option>
-                  ))}
+                <FormField name="driverId" type="select" label="السائق">
+                  <option value="">بدون سائق</option>
+                  {renderLookupOptions(drivers, values.driverId)}
                 </FormField>
-                <FormField name="tripsCount" type="number" label="عدد الرحلات / Trips Count" />
-                <FormField name="tripUnitPrice" type="number" label="سعر الرحلة / Trip Unit Price" />
-              </div>
-
-              <div className="form-grid" style={{ gridTemplateColumns: '1fr', marginTop: '1rem' }}>
-                <FormField name="notes" type="textarea" label="ملاحظات / Notes" rows="3" />
-              </div>
-
-              <div className="actions">
-                <button type="button" onClick={handleClose} className="secondary">
-                  إلغاء
-                </button>
-                <button type="submit" disabled={isSubmitting} className="primary">
-                  {editingItem ? 'حفظ التعديلات' : 'إضافة تشغيل'}
-                </button>
-              </div>
+              </FormSection>
+              <FormSection title="النقلات">
+                <FormField name="tripsCount" type="number" min="0" step="1" label="عدد النقلات" required inputMode="numeric" suffix="نقلة" />
+                <FormField name="tripUnitPrice" type="number" min="0" step="0.01" label="سعر النقلة" required inputMode="decimal" />
+                <FormField name="notes" label="ملاحظات" maxLength={50} full placeholder="ملاحظة قصيرة (اختياري)" />
+              </FormSection>
+              <FormActions onCancel={handleClose} submitLabel={editingItem ? 'حفظ التعديلات' : 'إضافة التشغيل'} />
             </Form>
           )}
         </Formik>

@@ -1,3 +1,4 @@
+using DumpTruckManagementSystem.Application.Rules;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.ShiftExpenseDtos;
 using DumpTruckManagementSystem.Domain.Entities;
@@ -26,6 +27,8 @@ namespace DumpTruckManagementSystem.Application.Features.ShiftExpenseFeature.Com
         {
             try
             {
+                await BusinessRules.ValidateShiftExpenseAsync(_context, request.body.ShiftTruckEntryId, request.body.ExpenseTypeId, request.body.Amount, null, cancellationToken);
+
                 var entity = _mapper.Map<ShiftExpense>(request.body);
                 entity.CreatedBy = request.userId.ToString();
                 _context.ShiftExpenses.Add(entity);

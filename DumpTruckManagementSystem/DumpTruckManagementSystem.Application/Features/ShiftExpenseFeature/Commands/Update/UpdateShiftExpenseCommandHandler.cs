@@ -1,3 +1,5 @@
+using DumpTruckManagementSystem.Shared.Exceptions;
+using DumpTruckManagementSystem.Application.Rules;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.ShiftExpenseDtos;
 using DumpTruckManagementSystem.Persistence.Contexts;
@@ -30,12 +32,9 @@ namespace DumpTruckManagementSystem.Application.Features.ShiftExpenseFeature.Com
                     .FirstOrDefaultAsync(x => x.Id == request.body.Id && !x.IsDeleted, cancellationToken);
 
                 if (entity == null)
-                    return new Response<ShiftExpenseDto>
-                    {
-                        Succeeded = false,
-                        Message = "ShiftExpense not found",
-                        HttpStatusCode = HttpStatusCode.NotFound
-                    };
+                    throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
+
+                await BusinessRules.ValidateShiftExpenseAsync(_context, request.body.ShiftTruckEntryId, request.body.ExpenseTypeId, request.body.Amount, entity.ExpenseTypeId, cancellationToken);
 
                 entity.ShiftTruckEntryId = request.body.ShiftTruckEntryId;
                 entity.ExpenseTypeId = request.body.ExpenseTypeId;

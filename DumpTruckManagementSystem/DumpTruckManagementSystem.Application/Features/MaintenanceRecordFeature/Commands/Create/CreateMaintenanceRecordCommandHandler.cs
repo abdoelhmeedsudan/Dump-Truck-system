@@ -1,3 +1,5 @@
+using DumpTruckManagementSystem.Domain.Enums;
+using DumpTruckManagementSystem.Application.Rules;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.MaintenanceRecordDtos;
 using DumpTruckManagementSystem.Domain.Entities;
@@ -26,9 +28,20 @@ namespace DumpTruckManagementSystem.Application.Features.MaintenanceRecordFeatur
         {
             try
             {
+                await BusinessRules.ValidateMaintenanceRecordAsync(_context, request.body.MaintenanceDate, request.body.DumpTruckId, request.body.MaintenanceTypeId, request.body.PartsCost, request.body.LaborCost, null, cancellationToken);
+
+                var (status, endDate) = MaintenanceWorkflow.ResolveNew(
+                    request.body.Status, request.body.TruckStopped, request.body.MaintenanceDate, request.body.EndDate, MaintenanceWorkflow.Today());
+
                 var entity = _mapper.Map<MaintenanceRecord>(request.body);
+                entity.Status = status;
+                entity.EndDate = endDate;
                 entity.CreatedBy = request.userId.ToString();
                 _context.MaintenanceRecords.Add(entity);
+
+                // صيانة مفتوحة والقلاب متوقف → القلاب "تحت الصيانة"
+                if (status == MaintenanceStatus.Open && entity.TruckStopped)
+                    await MaintenanceWorkflow.MarkTruckUnderMaintenanceAsync(_context, entity.DumpTruckId, entity.CreatedBy, cancellationToken);
 
                 var created = await _context.SaveChangesAsync(cancellationToken);
 

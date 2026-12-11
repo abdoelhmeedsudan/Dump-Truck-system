@@ -1,3 +1,5 @@
+using DumpTruckManagementSystem.Shared.Exceptions;
+using DumpTruckManagementSystem.Application.Rules;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.DriverDtos;
 using DumpTruckManagementSystem.Persistence.Contexts;
@@ -30,12 +32,9 @@ namespace DumpTruckManagementSystem.Application.Features.DriverFeature.Commands.
                     .FirstOrDefaultAsync(x => x.Id == request.body.Id && !x.IsDeleted, cancellationToken);
 
                 if (entity == null)
-                    return new Response<DriverDto>
-                    {
-                        Succeeded = false,
-                        Message = "Driver not found",
-                        HttpStatusCode = HttpStatusCode.NotFound
-                    };
+                    throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
+
+                await BusinessRules.ValidateDriverAsync(_context, request.body.FullName, request.body.NationalId, entity.Id, cancellationToken);
 
                 entity.FullName = request.body.FullName;
                 entity.PhoneNumber = request.body.PhoneNumber;

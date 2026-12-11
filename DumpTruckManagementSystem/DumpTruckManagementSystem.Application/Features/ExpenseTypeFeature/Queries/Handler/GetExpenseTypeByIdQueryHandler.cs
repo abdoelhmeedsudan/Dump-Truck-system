@@ -1,3 +1,4 @@
+using DumpTruckManagementSystem.Shared.Exceptions;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.ExpenseTypeDtos;
 using DumpTruckManagementSystem.Application.Features.ExpenseTypeFeature.Queries.Query;
@@ -28,12 +29,7 @@ namespace DumpTruckManagementSystem.Application.Features.ExpenseTypeFeature.Quer
 
             if (expenseType == null)
             {
-                return new Response<ExpenseTypeDto>
-                {
-                    Succeeded = false,
-                    Message = "ExpenseType not found",
-                    HttpStatusCode = System.Net.HttpStatusCode.NotFound
-                };
+                throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
             }
 
             var mappedResult = _mapper.Map<ExpenseTypeDto>(expenseType);

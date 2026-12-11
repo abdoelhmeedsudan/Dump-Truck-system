@@ -1,3 +1,4 @@
+using DumpTruckManagementSystem.Shared.Exceptions;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.RevenueRateDtos;
 using DumpTruckManagementSystem.Application.Features.RevenueRateFeature.Queries.Query;
@@ -28,12 +29,7 @@ namespace DumpTruckManagementSystem.Application.Features.RevenueRateFeature.Quer
 
             if (revenueRate == null)
             {
-                return new Response<RevenueRateDto>
-                {
-                    Succeeded = false,
-                    Message = "RevenueRate not found",
-                    HttpStatusCode = System.Net.HttpStatusCode.NotFound
-                };
+                throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
             }
 
             var mappedResult = _mapper.Map<RevenueRateDto>(revenueRate);

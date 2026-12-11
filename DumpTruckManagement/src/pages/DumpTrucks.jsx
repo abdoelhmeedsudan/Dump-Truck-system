@@ -2,26 +2,41 @@ import React, { useState, useEffect } from 'react'
 import { Formik, Form } from 'formik'
 import * as Yup from 'yup'
 import FormField from '../components/FormField'
+import { FormSection, FormError, FormActions, FocusFirstError } from '../components/FormLayout'
+import { requiredText, optionalText, requiredSelect, amount, toText, toNumber } from '../utils/validation'
 import Modal from '../components/Modal'
+import { notify } from '../components/notify'
 import Pagination from '../components/Pagination'
 import { dumpTruckApi, extractPaginatedData, extractObjectFromResponse } from '../services/apiService'
 import '../pages/styles.css'
 
-// DumpTruckStatus enum: 1=Active, 2=Inactive, 3=Maintenance
+// DumpTruckStatus enum: 1=Active, 2=Inactive, 3=UnderMaintenance
 const statusOptions = [
-  { value: 1, label: 'Active' },
-  { value: 2, label: 'Inactive' },
-  { value: 3, label: 'Maintenance' }
+  { value: 1, label: 'نشط' },
+  { value: 2, label: 'غير نشط' },
+  { value: 3, label: 'تحت الصيانة' }
 ]
 
+// TruckType is stored as text; these are the standard values
+const truckTypeOptions = [
+  { value: 'Small', label: 'صغير' },
+  { value: 'Medium', label: 'متوسط' },
+  { value: 'Large', label: 'كبير' }
+]
+
+function getTruckTypeLabel(value) {
+  return truckTypeOptions.find(opt => opt.value === value)?.label || value
+}
+
+// Limits follow the database: TruckNumber 50, PlateNumber 20, TruckType 100, Model 50, LoadCapacity decimal(10,2)
 const validationSchema = Yup.object({
-  truckNumber: Yup.string().required('مطلوب'),
-  plateNumber: Yup.string().required('مطلوب'),
-  truckType: Yup.string().required('مطلوب'),
-  model: Yup.string().required('مطلوب'),
-  loadCapacity: Yup.number().required('مطلوب').min(0, 'يجب أن يكون أكبر من أو يساوي صفر'),
-  status: Yup.number().required('مطلوب'),
-  notes: Yup.string()
+  truckNumber: requiredText(50),
+  plateNumber: requiredText(20),
+  truckType: requiredSelect('اختر نوع القلاب'),
+  model: optionalText(50),
+  loadCapacity: amount({ required: true }),
+  status: requiredSelect('اختر الحالة'),
+  notes: optionalText(500)
 })
 
 export default function DumpTrucks() {
@@ -69,12 +84,17 @@ export default function DumpTrucks() {
     }
   }
 
-  async function handleSubmit(values, { resetForm, setSubmitting }) {
+  async function handleSubmit(values, { resetForm, setSubmitting, setStatus }) {
     try {
-      setError(null)
+      setStatus(null)
       const submitData = {
         ...values,
-        loadCapacity: Number.parseFloat(values.loadCapacity) || 0
+        truckNumber: toText(values.truckNumber),
+        plateNumber: toText(values.plateNumber),
+        model: toText(values.model, null),
+        notes: toText(values.notes, null),
+        loadCapacity: toNumber(values.loadCapacity),
+        status: Number.parseInt(values.status) || 1
       }
       if (editingItem) {
         await dumpTruckApi.update({ ...submitData, id: editingItem.id })
@@ -82,11 +102,12 @@ export default function DumpTrucks() {
         await dumpTruckApi.create(submitData)
       }
       await loadData()
+      notify('تم الحفظ بنجاح')
       resetForm()
       setIsModalOpen(false)
       setEditingItem(null)
     } catch (err) {
-      setError(err.message || 'حدث خطأ أثناء الحفظ')
+      setStatus(err.message || 'حدث خطأ أثناء الحفظ')
       setSubmitting(false)
     }
   }
@@ -121,6 +142,7 @@ export default function DumpTrucks() {
         setError(null)
         await dumpTruckApi.delete(id)
         await loadData()
+        notify('تم الحذف بنجاح')
       } catch (err) {
         setError(err.message || 'حدث خطأ أثناء الحذف')
       }
@@ -146,7 +168,7 @@ export default function DumpTrucks() {
   }
 
   function getStatusLabel(status) {
-    const option = statusOptions.find(opt => opt.value === status)
+    const option = statusOptions.find(opt => opt.value === Number(status))
     return option ? option.label : status
   }
 
@@ -199,7 +221,7 @@ export default function DumpTrucks() {
                     <tr key={it.id}>
                       <td>{it.truckNumber}</td>
                       <td>{it.plateNumber}</td>
-                      <td>{it.truckType}</td>
+                      <td>{getTruckTypeLabel(it.truckType)}</td>
                       <td>{it.model}</td>
                       <td>{it.loadCapacity}</td>
                       <td>
@@ -244,33 +266,35 @@ export default function DumpTrucks() {
           onSubmit={handleSubmit}
           enableReinitialize
         >
-          {({ isSubmitting }) => (
-            <Form>
-              <div className="form-grid">
-                <FormField name="truckNumber" label="رقم القلاب / Truck Number" />
-                <FormField name="plateNumber" label="لوحة / Plate Number" />
-                <FormField name="truckType" label="نوع القلاب / Truck Type" />
-                <FormField name="model" label="الطراز / Model" />
-                <FormField name="loadCapacity" type="number" label="سعة الحمولة / Load Capacity" />
-                <FormField name="status" type="select" label="الحالة / Status">
+          {({ values }) => (
+            <Form noValidate>
+              <FormError />
+              <FocusFirstError />
+              <FormSection title="بيانات القلاب">
+                <FormField name="truckNumber" label="رقم القلاب" required maxLength={50} autoFocus dir="ltr" placeholder="DT-001" hint="رقم داخلي فريد" />
+                <FormField name="plateNumber" label="رقم اللوحة" required maxLength={20} hint="لا يمكن تكراره" />
+                <FormField name="truckType" type="select" label="نوع القلاب" required>
+                  <option value="">اختر النوع</option>
+                  {truckTypeOptions.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                  {/* keep an old free-text value visible when editing */}
+                  {values.truckType && !truckTypeOptions.some(opt => opt.value === values.truckType) && (
+                    <option value={values.truckType}>{values.truckType}</option>
+                  )}
+                </FormField>
+                <FormField name="model" label="الطراز" maxLength={50} placeholder="مثال: Volvo FMX" />
+              </FormSection>
+              <FormSection title="التشغيل">
+                <FormField name="loadCapacity" type="number" min="0" step="0.01" label="سعة الحمولة" required inputMode="decimal" />
+                <FormField name="status" type="select" label="الحالة" required hint="«تحت الصيانة» تُضبط تلقائياً من سجلات الصيانة">
                   {statusOptions.map(opt => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                   ))}
                 </FormField>
-              </div>
-
-              <div className="form-grid" style={{ gridTemplateColumns: '1fr', marginTop: '1rem' }}>
-                <FormField name="notes" type="textarea" label="ملاحظات / Notes" rows="3" />
-              </div>
-
-              <div className="actions">
-                <button type="button" onClick={handleClose} className="secondary">
-                  إلغاء
-                </button>
-                <button type="submit" disabled={isSubmitting} className="primary">
-                  {editingItem ? 'حفظ التعديلات' : 'إضافة قلاب'}
-                </button>
-              </div>
+                <FormField name="notes" type="textarea" label="ملاحظات" rows="3" maxLength={500} full />
+              </FormSection>
+              <FormActions onCancel={handleClose} submitLabel={editingItem ? 'حفظ التعديلات' : 'إضافة القلاب'} />
             </Form>
           )}
         </Formik>

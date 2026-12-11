@@ -27,6 +27,30 @@ namespace DumpTruckManagementSystem.Application.Features.ShiftTruckEntryFeature.
                 .AsNoTracking()
                 .Where(x => !x.IsDeleted);
 
+            if (request.Param.FromDate.HasValue)
+            {
+                var v = request.Param.FromDate.Value;
+                query = query.Where(x => x.Shift.ShiftDate >= v);
+            }
+
+            if (request.Param.ToDate.HasValue)
+            {
+                var v = request.Param.ToDate.Value;
+                query = query.Where(x => x.Shift.ShiftDate <= v);
+            }
+
+            if (request.Param.SiteId.HasValue)
+            {
+                var v = request.Param.SiteId.Value;
+                query = query.Where(x => x.Shift.SiteId == v);
+            }
+
+            if (request.Param.DriverId.HasValue)
+            {
+                var v = request.Param.DriverId.Value;
+                query = query.Where(x => x.DriverId == v);
+            }
+
             if (request.Param.ShiftId.HasValue)
             {
                 query = query.Where(x => x.ShiftId == request.Param.ShiftId.Value);
@@ -44,7 +68,8 @@ namespace DumpTruckManagementSystem.Application.Features.ShiftTruckEntryFeature.
             }
 
             var projectedQuery = query
-                .OrderByDescending(x => x.CreatedAt)
+                .OrderByDescending(x => x.Shift.ShiftDate)
+                .ThenByDescending(x => x.CreatedAt)
                 .ProjectTo<ShiftTruckEntryDto>(_mapper.ConfigurationProvider);
 
             var data = await PagedList<ShiftTruckEntryDto>.ToPagedListAsync(

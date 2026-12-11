@@ -27,6 +27,18 @@ namespace DumpTruckManagementSystem.Application.Features.ShiftFeature.Queries.Ha
                 .AsNoTracking()
                 .Where(x => !x.IsDeleted);
 
+            if (request.Param.FromDate.HasValue)
+            {
+                var v = request.Param.FromDate.Value;
+                query = query.Where(x => x.ShiftDate >= v);
+            }
+
+            if (request.Param.ToDate.HasValue)
+            {
+                var v = request.Param.ToDate.Value;
+                query = query.Where(x => x.ShiftDate <= v);
+            }
+
             if (request.Param.SiteId.HasValue)
             {
                 query = query.Where(x => x.SiteId == request.Param.SiteId.Value);

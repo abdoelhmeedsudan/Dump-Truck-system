@@ -1,3 +1,4 @@
+using DumpTruckManagementSystem.Shared.Exceptions;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.ShiftDtos;
 using DumpTruckManagementSystem.Application.Features.ShiftFeature.Queries.Query;
@@ -28,12 +29,7 @@ namespace DumpTruckManagementSystem.Application.Features.ShiftFeature.Queries.Ha
 
             if (shift == null)
             {
-                return new Response<ShiftDto>
-                {
-                    Succeeded = false,
-                    Message = "Shift not found",
-                    HttpStatusCode = System.Net.HttpStatusCode.NotFound
-                };
+                throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
             }
 
             var mappedResult = _mapper.Map<ShiftDto>(shift);

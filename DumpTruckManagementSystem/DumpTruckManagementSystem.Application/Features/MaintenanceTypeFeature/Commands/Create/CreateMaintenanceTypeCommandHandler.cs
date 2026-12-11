@@ -1,3 +1,4 @@
+using DumpTruckManagementSystem.Application.Rules;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.MaintenanceTypeDtos;
 using DumpTruckManagementSystem.Domain.Entities;
@@ -26,6 +27,8 @@ namespace DumpTruckManagementSystem.Application.Features.MaintenanceTypeFeature.
         {
             try
             {
+                await BusinessRules.ValidateMaintenanceTypeAsync(_context, request.body.Name, null, cancellationToken, request.body.IntervalDays, request.body.IntervalTrips);
+
                 var entity = _mapper.Map<MaintenanceType>(request.body);
                 entity.CreatedBy = request.userId.ToString();
                 _context.MaintenanceTypes.Add(entity);

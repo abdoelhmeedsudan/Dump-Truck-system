@@ -1,3 +1,4 @@
+using DumpTruckManagementSystem.Application.Rules;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.SiteDtos;
 using DumpTruckManagementSystem.Domain.Entities;
@@ -26,6 +27,8 @@ namespace DumpTruckManagementSystem.Application.Features.SiteFeature.Commands.Cr
         {
             try
             {
+                await BusinessRules.ValidateSiteAsync(_context, request.body.Name, request.body.Code, null, cancellationToken);
+
                 var entity = _mapper.Map<Site>(request.body);
                 entity.CreatedBy = request.userId.ToString();
                 _context.Sites.Add(entity);

@@ -43,6 +43,16 @@ namespace DumpTruckManagementSystem.Api.Controllers
                     Succeeded = false
                 });
             }
+            catch (BusinessRuleException ex)
+            {
+                return BadRequest(new Response<int>
+                {
+                    Data = 0,
+                    Message = ex.Message,
+                    HttpStatusCode = HttpStatusCode.BadRequest,
+                    Succeeded = false
+                });
+            }
             catch (ForbiddenAccessException ex)
             {
                 return StatusCode((int)HttpStatusCode.Forbidden, new Response<int>

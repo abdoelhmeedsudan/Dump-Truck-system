@@ -1,3 +1,4 @@
+using DumpTruckManagementSystem.Shared.Exceptions;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.SiteDtos;
 using DumpTruckManagementSystem.Application.Features.SiteFeature.Queries.Query;
@@ -28,12 +29,7 @@ namespace DumpTruckManagementSystem.Application.Features.SiteFeature.Queries.Han
 
             if (site == null)
             {
-                return new Response<SiteDto>
-                {
-                    Succeeded = false,
-                    Message = "Site not found",
-                    HttpStatusCode = System.Net.HttpStatusCode.NotFound
-                };
+                throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
             }
 
             var mappedResult = _mapper.Map<SiteDto>(site);

@@ -1,3 +1,5 @@
+using DumpTruckManagementSystem.Shared.Exceptions;
+using DumpTruckManagementSystem.Application.Rules;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.RevenueRateDtos;
 using DumpTruckManagementSystem.Persistence.Contexts;
@@ -30,12 +32,9 @@ namespace DumpTruckManagementSystem.Application.Features.RevenueRateFeature.Comm
                     .FirstOrDefaultAsync(x => x.Id == request.body.Id && !x.IsDeleted, cancellationToken);
 
                 if (entity == null)
-                    return new Response<RevenueRateDto>
-                    {
-                        Succeeded = false,
-                        Message = "RevenueRate not found",
-                        HttpStatusCode = HttpStatusCode.NotFound
-                    };
+                    throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
+
+                await BusinessRules.ValidateRevenueRateAsync(_context, request.body.SiteId, request.body.EffectiveFrom, request.body.RatePerTrip, request.body.CurrencyCode, request.body.ExchangeRateToSar, entity.Id, cancellationToken);
 
                 entity.SiteId = request.body.SiteId;
                 entity.EffectiveFrom = request.body.EffectiveFrom;

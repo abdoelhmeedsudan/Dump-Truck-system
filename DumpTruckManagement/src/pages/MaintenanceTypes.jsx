@@ -2,15 +2,21 @@ import React, { useState, useEffect } from 'react'
 import { Formik, Form } from 'formik'
 import * as Yup from 'yup'
 import FormField from '../components/FormField'
+import { FormSection, FormError, FormActions, FocusFirstError } from '../components/FormLayout'
+import { requiredText, optionalText, wholeNumber, toText, toNumberOrNull } from '../utils/validation'
 import Modal from '../components/Modal'
+import { notify } from '../components/notify'
 import Pagination from '../components/Pagination'
 import { maintenanceTypeApi, extractPaginatedData, extractObjectFromResponse } from '../services/apiService'
 import '../pages/styles.css'
 
 const validationSchema = Yup.object({
-  name: Yup.string().required('مطلوب'),
+  name: requiredText(100),
   isActive: Yup.boolean(),
-  notes: Yup.string()
+  notes: optionalText(500),
+  // Optional preventive schedule (blank = no schedule, no alerts)
+  intervalDays: wholeNumber({ positive: true, max: 3650 }),
+  intervalTrips: wholeNumber({ positive: true, max: 1000000 })
 })
 
 export default function MaintenanceTypes() {
@@ -28,7 +34,9 @@ export default function MaintenanceTypes() {
   const initialValues = {
     name: '',
     isActive: true,
-    notes: ''
+    notes: '',
+    intervalDays: '',
+    intervalTrips: ''
   }
 
   useEffect(() => {
@@ -54,21 +62,28 @@ export default function MaintenanceTypes() {
     }
   }
 
-  async function handleSubmit(values, { resetForm, setSubmitting }) {
+  async function handleSubmit(values, { resetForm, setSubmitting, setStatus }) {
     try {
-      setError(null)
+      setStatus(null)
+      const data = {
+        ...values,
+        name: toText(values.name),
+        notes: toText(values.notes, null),
+        intervalDays: toNumberOrNull(values.intervalDays),
+        intervalTrips: toNumberOrNull(values.intervalTrips)
+      }
       if (editingItem) {
-        await maintenanceTypeApi.update({ ...values, id: editingItem.id })
+        await maintenanceTypeApi.update({ ...data, id: editingItem.id })
       } else {
-        await maintenanceTypeApi.create(values)
+        await maintenanceTypeApi.create(data)
       }
       await loadData()
+      notify('تم الحفظ بنجاح')
       resetForm()
       setIsModalOpen(false)
       setEditingItem(null)
     } catch (err) {
-      console.error('Error submitting form:', err)
-      setError(err.message || 'حدث خطأ أثناء الحفظ')
+      setStatus(err.message || 'حدث خطأ أثناء الحفظ')
       setSubmitting(false)
     }
   }
@@ -90,7 +105,9 @@ export default function MaintenanceTypes() {
         id: fullItem?.id || item.id,
         name: fullItem?.name || item.name || '',
         isActive: isActiveValue,
-        notes: fullItem?.notes || item.notes || ''
+        notes: fullItem?.notes || item.notes || '',
+        intervalDays: fullItem?.intervalDays ?? item.intervalDays ?? '',
+        intervalTrips: fullItem?.intervalTrips ?? item.intervalTrips ?? ''
       }
 
       setEditingItem(itemToEdit)
@@ -107,6 +124,7 @@ export default function MaintenanceTypes() {
         setError(null)
         await maintenanceTypeApi.delete(id)
         await loadData()
+        notify('تم الحذف بنجاح')
       } catch (err) {
         console.error('Error deleting item:', err)
         setError(err.message || 'حدث خطأ أثناء الحذف')
@@ -161,6 +179,7 @@ export default function MaintenanceTypes() {
                 <tr>
                   <th>الاسم</th>
                   <th>الحالة</th>
+                  <th>الصيانة الدورية</th>
                   <th>ملاحظات</th>
                   <th>الإجراءات</th>
                 </tr>
@@ -168,7 +187,7 @@ export default function MaintenanceTypes() {
               <tbody>
                 {items.length === 0 ? (
                   <tr>
-                    <td colSpan="4" style={{ textAlign: 'center', padding: '3rem', color: 'var(--muted)' }}>
+                    <td colSpan="5" style={{ textAlign: 'center', padding: '3rem', color: 'var(--muted)' }}>
                       لا توجد بيانات
                     </td>
                   </tr>
@@ -177,6 +196,10 @@ export default function MaintenanceTypes() {
                     <tr key={it.id}>
                       <td>{it.name}</td>
                       <td>{it.isActive ? 'نشط' : 'غير نشط'}</td>
+                      <td>
+                        {[it.intervalDays && `كل ${it.intervalDays} يوم`, it.intervalTrips && `كل ${it.intervalTrips} نقلة`]
+                          .filter(Boolean).join(' أو ') || '—'}
+                      </td>
                       <td>{it.notes}</td>
                       <td>
                         <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -212,25 +235,25 @@ export default function MaintenanceTypes() {
           onSubmit={handleSubmit}
           enableReinitialize
         >
-          {({ isSubmitting, values }) => (
-            <Form>
-              <div className="form-grid">
-                <FormField name="name" label="الاسم / Name" />
-                <FormField name="isActive" type="checkbox" label={values.isActive ? 'نشط' : 'غير نشط'} />
-              </div>
-
-              <div className="form-grid" style={{ gridTemplateColumns: '1fr', marginTop: '1rem' }}>
-                <FormField name="notes" type="textarea" label="ملاحظات / Notes" rows="3" />
-              </div>
-
-              <div className="actions">
-                <button type="button" onClick={handleClose} className="secondary">
-                  إلغاء
-                </button>
-                <button type="submit" disabled={isSubmitting} className="primary">
-                  {editingItem ? 'حفظ التعديلات' : 'إضافة نوع صيانة'}
-                </button>
-              </div>
+          {() => (
+            <Form noValidate>
+              <FormError />
+              <FocusFirstError />
+              <FormSection title="بيانات النوع">
+                <FormField name="name" label="اسم نوع الصيانة" required maxLength={100} autoFocus placeholder="مثال: تغيير زيت" full />
+                <FormField name="isActive" type="checkbox" label="نشط" hint="الأنواع غير النشطة لا تظهر عند تسجيل صيانة ولا تصدر لها تنبيهات" full />
+              </FormSection>
+              <FormSection
+                title="الصيانة الدورية"
+                description="اختياري — اترك الحقلين فارغين إذا لم يكن للنوع جدول دوري. عند تحديد الاثنين يُعتمد الأسبق استحقاقاً."
+              >
+                <FormField name="intervalDays" type="number" min="1" step="1" label="كل" suffix="يوم" placeholder="مثال: 90" inputMode="numeric" />
+                <FormField name="intervalTrips" type="number" min="1" step="1" label="أو كل" suffix="نقلة" placeholder="مثال: 300" inputMode="numeric" />
+              </FormSection>
+              <FormSection columns={1}>
+                <FormField name="notes" type="textarea" label="ملاحظات" rows="3" maxLength={500} />
+              </FormSection>
+              <FormActions onCancel={handleClose} submitLabel={editingItem ? 'حفظ التعديلات' : 'إضافة النوع'} />
             </Form>
           )}
         </Formik>

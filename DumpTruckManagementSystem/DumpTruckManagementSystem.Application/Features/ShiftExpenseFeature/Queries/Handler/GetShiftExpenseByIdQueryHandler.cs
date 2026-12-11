@@ -1,3 +1,4 @@
+using DumpTruckManagementSystem.Shared.Exceptions;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.ShiftExpenseDtos;
 using DumpTruckManagementSystem.Application.Features.ShiftExpenseFeature.Queries.Query;
@@ -28,12 +29,7 @@ namespace DumpTruckManagementSystem.Application.Features.ShiftExpenseFeature.Que
 
             if (shiftExpense == null)
             {
-                return new Response<ShiftExpenseDto>
-                {
-                    Succeeded = false,
-                    Message = "ShiftExpense not found",
-                    HttpStatusCode = System.Net.HttpStatusCode.NotFound
-                };
+                throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
             }
 
             var mappedResult = _mapper.Map<ShiftExpenseDto>(shiftExpense);

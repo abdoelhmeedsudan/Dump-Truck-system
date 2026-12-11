@@ -11,5 +11,11 @@ namespace DumpTruckManagementSystem.Application.Dtos.MaintenanceRecordDtos
         public decimal TotalCost { get; set; }
         public string? DoneBy { get; set; }
         public string? Notes { get; set; }
+
+        /// <summary>
+        /// تاريخ الانتهاء: يُعدَّل فقط للصيانة المكتملة. للمفتوحة يجب أن يكون فارغاً (استخدم «إنهاء الصيانة»).
+        /// الحالة و"القلاب متوقف" لا تُعدَّلان من هنا.
+        /// </summary>
+        public DateOnly? EndDate { get; set; }
     }
 }

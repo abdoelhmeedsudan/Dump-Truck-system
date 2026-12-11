@@ -1,5 +1,6 @@
 using DumpTruckManagementSystem.Application.Dtos.DashboardDtos;
 using DumpTruckManagementSystem.Application.Features.DashboardFeature.Queries.Query;
+using DumpTruckManagementSystem.Application.Rules;
 using DumpTruckManagementSystem.Domain.Enums;
 using DumpTruckManagementSystem.Persistence.Contexts;
 using DumpTruckManagementSystem.Shared.Wrappers;
@@ -11,6 +12,12 @@ namespace DumpTruckManagementSystem.Application.Features.DashboardFeature.Querie
     public class GetDashboardQueryHandler : IRequestHandler<GetDashboardQuery, Response<DashboardDto>>
     {
         private readonly AppDbContext _context;
+        private RevenueCalculator _revenue = default!;
+
+        // حدود التنبيهات
+        private const int IdleDaysThreshold = 3;          // قلاب نشط لم يعمل منذ 3 أيام
+        private const int LongMaintenanceDays = 7;        // تحت الصيانة أكثر من 7 أيام
+        private const decimal HighExpenseFactor = 1.5m;   // مصاريف الشهر > 1.5 × متوسط آخر 3 أشهر
 
         public GetDashboardQueryHandler(AppDbContext context)
         {
@@ -20,6 +27,7 @@ namespace DumpTruckManagementSystem.Application.Features.DashboardFeature.Querie
         public async Task<Response<DashboardDto>> Handle(GetDashboardQuery request, CancellationToken cancellationToken)
         {
             var dashboard = new DashboardDto();
+            _revenue = await RevenueCalculator.LoadAsync(_context, cancellationToken);
 
             // جلب البيانات بشكل متسلسل لتجنب مشاكل DbContext threading
             // (DbContext ليس thread-safe ولا يمكن استخدامه بشكل متوازي)
@@ -31,6 +39,7 @@ namespace DumpTruckManagementSystem.Application.Features.DashboardFeature.Querie
             dashboard.TopTrucks = await GetTopTrucksAsync(cancellationToken);
             dashboard.SiteStatistics = await GetSiteStatisticsAsync(cancellationToken);
             dashboard.RecentActivities = await GetRecentActivitiesAsync(cancellationToken);
+            dashboard.Alerts = await GetAlertsAsync(cancellationToken);
 
             return new Response<DashboardDto>
             {
@@ -319,18 +328,137 @@ namespace DumpTruckManagementSystem.Application.Features.DashboardFeature.Querie
         }
 
         private decimal GetRevenueRateForShift(Guid siteId, DateOnly shiftDate)
-        {
-            // البحث عن سعر النقلة الفعال لهذا الموقع في تاريخ الوردية
-            var rate = _context.RevenueRates
-                .AsNoTracking()
-                .Where(x => !x.IsDeleted &&
-                           x.SiteId == siteId &&
-                           x.EffectiveFrom <= shiftDate)
-                .OrderByDescending(x => x.EffectiveFrom)
-                .FirstOrDefault();
+            => _revenue.RateFor(siteId, shiftDate);
 
-            return rate?.RatePerTrip ?? 0;
+        private async Task<List<DashboardAlertDto>> GetAlertsAsync(CancellationToken ct)
+        {
+            var alerts = new List<DashboardAlertDto>();
+            var today = DateOnly.FromDateTime(DateTime.Now);
+
+            var trucks = await _context.DumpTrucks.AsNoTracking()
+                .Select(x => new { x.Id, x.TruckNumber, x.Status, x.CreatedAt, x.EditAt })
+                .ToListAsync(ct);
+
+            // 1) قلاب نشط متوقف: آخر وردية له أقدم من الحد
+            var lastWorked = await _context.ShiftTruckEntries.AsNoTracking()
+                .Select(x => new { x.DumpTruckId, x.Shift.ShiftDate })
+                .GroupBy(x => x.DumpTruckId)
+                .Select(g => new { DumpTruckId = g.Key, Last = g.Max(x => x.ShiftDate) })
+                .ToDictionaryAsync(x => x.DumpTruckId, x => x.Last, ct);
+
+            foreach (var t in trucks.Where(x => x.Status == DumpTruckStatus.Active))
+            {
+                if (lastWorked.TryGetValue(t.Id, out var last))
+                {
+                    var days = today.DayNumber - last.DayNumber;
+                    if (days >= IdleDaysThreshold)
+                        alerts.Add(new DashboardAlertDto
+                        {
+                            Type = "idle",
+                            Level = days >= IdleDaysThreshold * 3 ? "danger" : "warning",
+                            Title = "قلاب متوقف",
+                            Message = $"القلاب {t.TruckNumber} حالته نشط ولم يعمل منذ {days} يوم (آخر وردية {last:yyyy-MM-dd})",
+                            DumpTruckId = t.Id
+                        });
+                }
+                else
+                {
+                    alerts.Add(new DashboardAlertDto
+                    {
+                        Type = "idle",
+                        Title = "قلاب بدون تشغيل",
+                        Message = $"القلاب {t.TruckNumber} حالته نشط ولم يُسجَّل في أي وردية",
+                        DumpTruckId = t.Id
+                    });
+                }
+            }
+
+            // 2) صيانة طويلة: من بداية أقدم صيانة مفتوحة أوقفت القلاب.
+            //    قلاب "تحت الصيانة" بدون صيانة مفتوحة (حالة يدوية): من آخر تحديث للقلاب (تقريبي).
+            var openSince = await _context.MaintenanceRecords.AsNoTracking()
+                .Where(x => x.Status == MaintenanceStatus.Open && x.TruckStopped)
+                .Select(x => new { x.DumpTruckId, x.MaintenanceDate })
+                .GroupBy(x => x.DumpTruckId)
+                .Select(g => new { DumpTruckId = g.Key, Since = g.Min(x => x.MaintenanceDate) })
+                .ToDictionaryAsync(x => x.DumpTruckId, x => x.Since, ct);
+
+            foreach (var t in trucks.Where(x => x.Status == DumpTruckStatus.UnderMaintenance))
+            {
+                var since = openSince.TryGetValue(t.Id, out var s0) ? s0 : DateOnly.FromDateTime(t.EditAt ?? t.CreatedAt);
+                var days = today.DayNumber - since.DayNumber;
+                if (days >= LongMaintenanceDays)
+                    alerts.Add(new DashboardAlertDto
+                    {
+                        Type = "maintenance",
+                        Level = days >= LongMaintenanceDays * 2 ? "danger" : "warning",
+                        Title = "صيانة طويلة",
+                        Message = openSince.ContainsKey(t.Id)
+                            ? $"القلاب {t.TruckNumber} تحت الصيانة منذ {days} يوم (بدأت {since:yyyy-MM-dd})"
+                            : $"القلاب {t.TruckNumber} تحت الصيانة منذ حوالي {days} يوم (لا توجد صيانة مفتوحة مسجلة)",
+                        DumpTruckId = t.Id
+                    });
+            }
+
+            // 3) مصاريف مرتفعة: مصاريف الشهر الحالي (تشغيل + صيانة) مقابل متوسط آخر 3 أشهر كاملة
+            var monthStart = new DateOnly(today.Year, today.Month, 1);
+            var historyStart = monthStart.AddMonths(-3);
+
+            var shiftExp = await _context.ShiftExpenses.AsNoTracking()
+                .Where(x => x.ShiftTruckEntry.Shift.ShiftDate >= historyStart)
+                .Select(x => new { x.ShiftTruckEntry.DumpTruckId, Date = x.ShiftTruckEntry.Shift.ShiftDate, x.Amount })
+                .ToListAsync(ct);
+            var maintExp = await _context.MaintenanceRecords.AsNoTracking()
+                .Where(x => x.MaintenanceDate >= historyStart)
+                .Select(x => new { x.DumpTruckId, Date = x.MaintenanceDate, Amount = x.TotalCost })
+                .ToListAsync(ct);
+
+            var all = shiftExp.Concat(maintExp).ToList();
+            foreach (var t in trucks)
+            {
+                var current = all.Where(x => x.DumpTruckId == t.Id && x.Date >= monthStart).Sum(x => x.Amount);
+                var previousAvg = all.Where(x => x.DumpTruckId == t.Id && x.Date < monthStart).Sum(x => x.Amount) / 3m;
+                if (previousAvg > 0 && current > previousAvg * HighExpenseFactor)
+                    alerts.Add(new DashboardAlertDto
+                    {
+                        Type = "expenses",
+                        Level = current > previousAvg * 2 ? "danger" : "warning",
+                        Title = "مصاريف مرتفعة",
+                        Message = $"مصاريف القلاب {t.TruckNumber} هذا الشهر {current:N0} مقابل متوسط {previousAvg:N0} في الأشهر الثلاثة السابقة",
+                        DumpTruckId = t.Id
+                    });
+            }
+
+            // 4) الصيانة الدورية: فقط للأنواع التي لها جدول دوري
+            var preventive = await PreventiveMaintenanceService.EvaluateAsync(_context, today, ct);
+            foreach (var p in preventive.Where(x => x.Status != nameof(PreventiveStatus.Ok)))
+            {
+                var status = Enum.Parse<PreventiveStatus>(p.Status);
+                alerts.Add(new DashboardAlertDto
+                {
+                    Type = "preventive",
+                    Level = status switch
+                    {
+                        PreventiveStatus.Overdue => "danger",
+                        PreventiveStatus.Due => "warning",
+                        _ => "info"
+                    },
+                    Title = status switch
+                    {
+                        PreventiveStatus.Overdue => "صيانة دورية متأخرة",
+                        PreventiveStatus.Due => "صيانة دورية مستحقة",
+                        _ => "صيانة دورية قريبة الاستحقاق"
+                    },
+                    Message = PreventiveMaintenanceService.Describe(p),
+                    DumpTruckId = p.DumpTruckId
+                });
+            }
+
+            return alerts
+                .OrderBy(x => x.Level == "danger" ? 0 : x.Level == "warning" ? 1 : 2)
+                .ThenBy(x => x.Type)
+                .ToList();
         }
+
 
         private async Task<List<TripsChartDto>> CalculateTripsChartAsync(CancellationToken cancellationToken)
         {

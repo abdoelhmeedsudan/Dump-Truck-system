@@ -1,3 +1,4 @@
+using DumpTruckManagementSystem.Domain.Enums;
 namespace DumpTruckManagementSystem.Application.Dtos.MaintenanceRecordDtos
 {
     public class MaintenanceRecordDto
@@ -11,5 +12,13 @@ namespace DumpTruckManagementSystem.Application.Dtos.MaintenanceRecordDtos
         public decimal TotalCost { get; set; }
         public string? DoneBy { get; set; }
         public string? Notes { get; set; }
+
+        public MaintenanceStatus Status { get; set; }
+        public DateOnly? EndDate { get; set; }
+        public bool TruckStopped { get; set; }
+
+        /// <summary>أيام التوقف (شاملة)؛ للمفتوحة حتى اليوم؛ null لسجل قديم بدون تاريخ انتهاء.</summary>
+        public int? DowntimeDays => Rules.MaintenanceCalculations.DowntimeDays(
+            TruckStopped, Status == MaintenanceStatus.Open, MaintenanceDate, EndDate, DateOnly.FromDateTime(DateTime.Now));
     }
 }

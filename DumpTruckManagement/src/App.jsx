@@ -17,9 +17,11 @@ import ShiftExpenses from './pages/ShiftExpenses'
 import MaintenanceTypes from './pages/MaintenanceTypes'
 import MaintenanceRecords from './pages/MaintenanceRecords'
 import RevenueRates from './pages/RevenueRates'
+import DailyShift from './pages/DailyShift'
+import Reports from './pages/Reports'
 import AuthPage from './pages/AuthPage'
-import AddUser from './pages/AddUser'
-import ChangeUsername from './pages/ChangeUsername'
+import Users from './pages/Users'
+import ChangePassword from './pages/ChangePassword'
 
 function App() {
   return (
@@ -40,8 +42,11 @@ function App() {
           <Route path="maintenance-types" element={<MaintenanceTypes />} />
           <Route path="maintenance-records" element={<MaintenanceRecords />} />
           <Route path="revenue-rates" element={<RevenueRates />} />
-          <Route path="users/add" element={<AddUser />} />
-          <Route path="profile/change-username" element={<ChangeUsername />} />
+          <Route path="daily-shift" element={<DailyShift />} />
+          <Route path="reports" element={<Reports />} />
+          <Route path="users" element={<Users />} />
+          <Route path="users/add" element={<Navigate to="/users" replace />} />
+          <Route path="profile/change-password" element={<ChangePassword />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -121,6 +121,17 @@ namespace DumpTruckManagementSystem.Infrastructure.Extension
                             context.Token = access_token;
                         }
                         return Task.CompletedTask;
+                    },
+                    // الحساب الموقوف من إدارة المستخدمين يُرفض فوراً حتى لو كان لديه Token صالح لم ينتهِ بعد
+                    OnTokenValidated = async context =>
+                    {
+                        var userId = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                        if (string.IsNullOrEmpty(userId)) return;
+
+                        var userManager = context.HttpContext.RequestServices.GetRequiredService<UserManager<AppUser>>();
+                        var user = await userManager.FindByIdAsync(userId);
+                        if (user == null || await userManager.IsLockedOutAsync(user))
+                            context.Fail("User is deactivated or no longer exists");
                     }
                 };
             });

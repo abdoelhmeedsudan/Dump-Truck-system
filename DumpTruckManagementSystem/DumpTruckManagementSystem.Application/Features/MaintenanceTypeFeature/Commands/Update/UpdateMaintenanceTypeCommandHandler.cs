@@ -1,3 +1,5 @@
+using DumpTruckManagementSystem.Shared.Exceptions;
+using DumpTruckManagementSystem.Application.Rules;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.MaintenanceTypeDtos;
 using DumpTruckManagementSystem.Persistence.Contexts;
@@ -30,16 +32,15 @@ namespace DumpTruckManagementSystem.Application.Features.MaintenanceTypeFeature.
                     .FirstOrDefaultAsync(x => x.Id == request.body.Id && !x.IsDeleted, cancellationToken);
 
                 if (entity == null)
-                    return new Response<MaintenanceTypeDto>
-                    {
-                        Succeeded = false,
-                        Message = "MaintenanceType not found",
-                        HttpStatusCode = HttpStatusCode.NotFound
-                    };
+                    throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
+
+                await BusinessRules.ValidateMaintenanceTypeAsync(_context, request.body.Name, entity.Id, cancellationToken, request.body.IntervalDays, request.body.IntervalTrips);
 
                 entity.Name = request.body.Name;
                 entity.IsActive = request.body.IsActive;
                 entity.Notes = request.body.Notes;
+                entity.IntervalDays = request.body.IntervalDays;
+                entity.IntervalTrips = request.body.IntervalTrips;
                 entity.EditAt = DateTime.Now;
                 entity.EditBy = request.userId.ToString();
 

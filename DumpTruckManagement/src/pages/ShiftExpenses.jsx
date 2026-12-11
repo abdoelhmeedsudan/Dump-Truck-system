@@ -2,17 +2,22 @@ import React, { useState, useEffect } from 'react'
 import { Formik, Form } from 'formik'
 import * as Yup from 'yup'
 import FormField from '../components/FormField'
+import { FormSection, FormError, FormActions, FocusFirstError } from '../components/FormLayout'
+import { optionalText, requiredSelect, amount, toText, toNumber } from '../utils/validation'
 import Modal from '../components/Modal'
+import { notify } from '../components/notify'
+import FilterBar from '../components/FilterBar'
 import Pagination from '../components/Pagination'
-import { shiftExpenseApi, shiftTruckEntryApi, extractPaginatedData, extractArrayFromResponse, extractObjectFromResponse } from '../services/apiService'
-import { useExpenseTypes } from '../hooks/useLookups'
+import { shiftExpenseApi, extractPaginatedData, extractObjectFromResponse } from '../services/apiService'
+import { useExpenseTypes, useShifts, useShiftTruckEntries, lookupName, renderLookupOptions, useSites, useDumpTrucks } from '../hooks/useLookups'
 import '../pages/styles.css'
 
+// Amount decimal(10,2) and must be > 0 (server rule)
 const validationSchema = Yup.object({
-  shiftTruckEntryId: Yup.string().required('مطلوب'),
-  expenseTypeId: Yup.string().required('مطلوب'),
-  amount: Yup.number().required('مطلوب').positive('يجب أن يكون المبلغ أكبر من صفر'),
-  notes: Yup.string()
+  shiftTruckEntryId: requiredSelect('اختر القلاب في الوردية'),
+  expenseTypeId: requiredSelect('اختر نوع المصروف'),
+  amount: amount({ required: true, positive: true }),
+  notes: optionalText(500)
 })
 
 export default function ShiftExpenses() {
@@ -21,8 +26,12 @@ export default function ShiftExpenses() {
   const [editingItem, setEditingItem] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [shiftTruckEntries, setShiftTruckEntries] = useState([])
   const { expenseTypes } = useExpenseTypes()
+  const { shifts } = useShifts()
+  const { shiftTruckEntries } = useShiftTruckEntries()
+  const { sites } = useSites()
+  const { dumpTrucks } = useDumpTrucks()
+  const [filters, setFilters] = useState({ siteId: '', dumpTruckId: '', expenseTypeId: '', fromDate: '', toDate: '' })
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
@@ -30,6 +39,7 @@ export default function ShiftExpenses() {
   const [pageSize] = useState(10)
 
   const initialValues = {
+    shiftId: '', // filter only (not sent): narrows the truck-entry list to one shift
     shiftTruckEntryId: '',
     expenseTypeId: '',
     amount: '',
@@ -38,23 +48,14 @@ export default function ShiftExpenses() {
 
   useEffect(() => {
     loadData()
-    loadShiftTruckEntries()
-  }, [currentPage])
-
-  async function loadShiftTruckEntries() {
-    try {
-      const data = await shiftTruckEntryApi.getAll()
-      setShiftTruckEntries(extractArrayFromResponse(data))
-    } catch (err) {
-      console.error('Error loading shift truck entries:', err)
-    }
-  }
+  }, [currentPage, filters])
 
   async function loadData() {
     try {
       setLoading(true)
       setError(null)
       const data = await shiftExpenseApi.getAll({
+        ...filters,
         pageNumber: currentPage,
         pageSize: pageSize
       })
@@ -69,12 +70,14 @@ export default function ShiftExpenses() {
     }
   }
 
-  async function handleSubmit(values, { resetForm, setSubmitting }) {
+  async function handleSubmit(values, { resetForm, setSubmitting, setStatus }) {
     try {
-      setError(null)
+      setStatus(null)
+      const { shiftId: _shiftFilter, ...rest } = values
       const submitData = {
-        ...values,
-        amount: Number.parseFloat(values.amount) || 0
+        ...rest,
+        amount: toNumber(values.amount),
+        notes: toText(values.notes, null)
       }
       if (editingItem) {
         await shiftExpenseApi.update({ ...submitData, id: editingItem.id })
@@ -82,11 +85,12 @@ export default function ShiftExpenses() {
         await shiftExpenseApi.create(submitData)
       }
       await loadData()
+      notify('تم الحفظ بنجاح')
       resetForm()
       setIsModalOpen(false)
       setEditingItem(null)
     } catch (err) {
-      setError(err.message || 'حدث خطأ أثناء الحفظ')
+      setStatus(err.message || 'حدث خطأ أثناء الحفظ')
       setSubmitting(false)
     }
   }
@@ -96,9 +100,11 @@ export default function ShiftExpenses() {
       const response = await shiftExpenseApi.getById(item.id)
       const fullItem = extractObjectFromResponse(response)
 
+      const entryId = fullItem?.shiftTruckEntryId || item.shiftTruckEntryId || ''
       const itemToEdit = {
         id: fullItem?.id || item.id,
-        shiftTruckEntryId: fullItem?.shiftTruckEntryId || item.shiftTruckEntryId || '',
+        shiftId: shiftTruckEntries.find(e => e.id === entryId)?.parentId || '',
+        shiftTruckEntryId: entryId,
         expenseTypeId: fullItem?.expenseTypeId || item.expenseTypeId || '',
         amount: fullItem?.amount !== undefined ? fullItem.amount : (item.amount !== undefined ? item.amount : ''),
         notes: fullItem?.notes || item.notes || ''
@@ -117,6 +123,7 @@ export default function ShiftExpenses() {
         setError(null)
         await shiftExpenseApi.delete(id)
         await loadData()
+        notify('تم الحذف بنجاح')
       } catch (err) {
         setError(err.message || 'حدث خطأ أثناء الحذف')
       }
@@ -141,15 +148,8 @@ export default function ShiftExpenses() {
     }
   }
 
-  function getShiftTruckEntryName(entryId) {
-    const entry = shiftTruckEntries.find(e => e.id === entryId)
-    return entry ? `Entry #${entry.id}` : entryId
-  }
-
-  function getExpenseTypeName(expenseTypeId) {
-    const expenseType = expenseTypes.find(e => e.id === expenseTypeId)
-    return expenseType ? expenseType.name : expenseTypeId
-  }
+  const getShiftTruckEntryName = (id) => lookupName(shiftTruckEntries, id)
+  const getExpenseTypeName = (id) => lookupName(expenseTypes, id)
 
   return (
     <div className="page">
@@ -168,6 +168,11 @@ export default function ShiftExpenses() {
             + إضافة مصروف جديد
           </button>
         </div>
+        <FilterBar
+          fields={[{ name: 'siteId', label: 'الموقع', type: 'select', options: sites }, { name: 'dumpTruckId', label: 'القلاب', type: 'select', options: dumpTrucks }, { name: 'expenseTypeId', label: 'نوع المصروف', type: 'select', options: expenseTypes }, { name: 'fromDate', label: 'من تاريخ', type: 'date' }, { name: 'toDate', label: 'إلى تاريخ', type: 'date' }]}
+          values={filters}
+          onChange={v => { setCurrentPage(1); setFilters(v) }}
+        />
 
         <div className="table-container">
           {loading ? (
@@ -233,36 +238,53 @@ export default function ShiftExpenses() {
           onSubmit={handleSubmit}
           enableReinitialize
         >
-          {({ isSubmitting }) => (
-            <Form>
-              <div className="form-grid">
-                <FormField name="shiftTruckEntryId" type="select" label="تشغيل القلاب / Shift Truck Entry">
-                  <option value="">اختر التشغيل</option>
-                  {shiftTruckEntries.map(entry => (
-                    <option key={entry.id} value={entry.id}>Entry #{entry.id}</option>
-                  ))}
+          {({ values, setFieldValue }) => (
+            <Form noValidate>
+              <FormError />
+              <FocusFirstError />
+              <FormSection title="القلاب" description="اختر الوردية أولاً لتصفية قائمة القلابات">
+                <FormField
+                  name="shiftId"
+                  type="select"
+                  label="الوردية"
+                  autoFocus
+                  onChange={e => {
+                    setFieldValue('shiftId', e.target.value)
+                    setFieldValue('shiftTruckEntryId', '')
+                  }}
+                >
+                  <option value="">كل الورديات</option>
+                  {renderLookupOptions(shifts, values.shiftId)}
                 </FormField>
-                <FormField name="expenseTypeId" type="select" label="نوع المصروف / Expense Type">
+                <FormField
+                  name="shiftTruckEntryId"
+                  type="select"
+                  label="القلاب في الوردية"
+                  required
+                  onChange={e => {
+                    const entryId = e.target.value
+                    setFieldValue('shiftTruckEntryId', entryId)
+                    const entry = shiftTruckEntries.find(x => x.id === entryId)
+                    if (entry) setFieldValue('shiftId', entry.parentId)
+                  }}
+                >
+                  <option value="">اختر القلاب في الوردية</option>
+                  {renderLookupOptions(
+                    shiftTruckEntries,
+                    values.shiftTruckEntryId,
+                    values.shiftId ? x => x.parentId === values.shiftId : undefined
+                  )}
+                </FormField>
+              </FormSection>
+              <FormSection title="المصروف">
+                <FormField name="expenseTypeId" type="select" label="نوع المصروف" required>
                   <option value="">اختر نوع المصروف</option>
-                  {expenseTypes.map(expenseType => (
-                    <option key={expenseType.id} value={expenseType.id}>{expenseType.name}</option>
-                  ))}
+                  {renderLookupOptions(expenseTypes, values.expenseTypeId)}
                 </FormField>
-                <FormField name="amount" type="number" label="المبلغ / Amount" />
-              </div>
-
-              <div className="form-grid" style={{ gridTemplateColumns: '1fr', marginTop: '1rem' }}>
-                <FormField name="notes" type="textarea" label="ملاحظات / Notes" rows="3" />
-              </div>
-
-              <div className="actions">
-                <button type="button" onClick={handleClose} className="secondary">
-                  إلغاء
-                </button>
-                <button type="submit" disabled={isSubmitting} className="primary">
-                  {editingItem ? 'حفظ التعديلات' : 'إضافة مصروف'}
-                </button>
-              </div>
+                <FormField name="amount" type="number" min="0.01" step="0.01" label="المبلغ" required inputMode="decimal" />
+                <FormField name="notes" type="textarea" label="ملاحظات" rows="2" maxLength={500} full />
+              </FormSection>
+              <FormActions onCancel={handleClose} submitLabel={editingItem ? 'حفظ التعديلات' : 'إضافة المصروف'} />
             </Form>
           )}
         </Formik>

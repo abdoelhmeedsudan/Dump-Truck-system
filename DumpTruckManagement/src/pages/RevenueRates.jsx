@@ -2,19 +2,31 @@ import React, { useState, useEffect } from 'react'
 import { Formik, Form } from 'formik'
 import * as Yup from 'yup'
 import FormField from '../components/FormField'
+import { FormSection, FormError, FormActions, FocusFirstError } from '../components/FormLayout'
+import { optionalText, requiredSelect, amount, dateField, toText, toNumber, toNumberOrNull } from '../utils/validation'
 import Modal from '../components/Modal'
+import { notify } from '../components/notify'
 import Pagination from '../components/Pagination'
 import { revenueRateApi, extractPaginatedData, extractObjectFromResponse } from '../services/apiService'
-import { useSites } from '../hooks/useLookups'
+import { useSites, lookupName, renderLookupOptions } from '../hooks/useLookups'
 import '../pages/styles.css'
 
+const currencyOptions = [
+  { value: 'SDG', label: 'SDG - جنيه سوداني' },
+  { value: 'SAR', label: 'SAR - ريال سعودي' },
+  { value: 'USD', label: 'USD - دولار أمريكي' },
+  { value: 'AED', label: 'AED - درهم إماراتي' },
+  { value: 'EGP', label: 'EGP - جنيه مصري' }
+]
+
+// RatePerTrip decimal(10,2), ExchangeRateToSar decimal(10,4)
 const validationSchema = Yup.object({
-  siteId: Yup.string().required('مطلوب'),
-  effectiveFrom: Yup.string().required('مطلوب'),
-  ratePerTrip: Yup.number().required('مطلوب').min(0, 'يجب أن يكون أكبر من أو يساوي صفر'),
-  currencyCode: Yup.string().required('مطلوب'),
-  exchangeRateToSAR: Yup.number().min(0, 'يجب أن يكون أكبر من أو يساوي صفر'),
-  notes: Yup.string()
+  siteId: requiredSelect('اختر الموقع'),
+  effectiveFrom: dateField(),
+  ratePerTrip: amount({ required: true }),
+  currencyCode: requiredSelect('اختر العملة'),
+  exchangeRateToSar: amount({ positive: true, max: 999999.9999, decimals: 4 }),
+  notes: optionalText(500)
 })
 
 export default function RevenueRates() {
@@ -35,7 +47,7 @@ export default function RevenueRates() {
     effectiveFrom: '',
     ratePerTrip: '',
     currencyCode: 'SDG',
-    exchangeRateToSAR: '',
+    exchangeRateToSar: '',
     notes: ''
   }
 
@@ -62,13 +74,14 @@ export default function RevenueRates() {
     }
   }
 
-  async function handleSubmit(values, { resetForm, setSubmitting }) {
+  async function handleSubmit(values, { resetForm, setSubmitting, setStatus }) {
     try {
-      setError(null)
+      setStatus(null)
       const submitData = {
         ...values,
-        ratePerTrip: Number.parseFloat(values.ratePerTrip) || 0,
-        exchangeRateToSAR: Number.parseFloat(values.exchangeRateToSAR) || 0
+        ratePerTrip: toNumber(values.ratePerTrip),
+        exchangeRateToSar: toNumberOrNull(values.exchangeRateToSar),
+        notes: toText(values.notes, null)
       }
       if (editingItem) {
         await revenueRateApi.update({ ...submitData, id: editingItem.id })
@@ -76,11 +89,12 @@ export default function RevenueRates() {
         await revenueRateApi.create(submitData)
       }
       await loadData()
+      notify('تم الحفظ بنجاح')
       resetForm()
       setIsModalOpen(false)
       setEditingItem(null)
     } catch (err) {
-      setError(err.message || 'حدث خطأ أثناء الحفظ')
+      setStatus(err.message || 'حدث خطأ أثناء الحفظ')
       setSubmitting(false)
     }
   }
@@ -96,7 +110,7 @@ export default function RevenueRates() {
         effectiveFrom: fullItem?.effectiveFrom || item.effectiveFrom || '',
         ratePerTrip: fullItem?.ratePerTrip !== undefined ? fullItem.ratePerTrip : (item.ratePerTrip !== undefined ? item.ratePerTrip : ''),
         currencyCode: fullItem?.currencyCode || item.currencyCode || 'SDG',
-        exchangeRateToSAR: fullItem?.exchangeRateToSAR !== undefined ? fullItem.exchangeRateToSAR : (item.exchangeRateToSAR !== undefined ? item.exchangeRateToSAR : ''),
+        exchangeRateToSar: fullItem?.exchangeRateToSar !== undefined ? fullItem.exchangeRateToSar : (item.exchangeRateToSar !== undefined ? item.exchangeRateToSar : ''),
         notes: fullItem?.notes || item.notes || ''
       }
 
@@ -113,6 +127,7 @@ export default function RevenueRates() {
         setError(null)
         await revenueRateApi.delete(id)
         await loadData()
+        notify('تم الحذف بنجاح')
       } catch (err) {
         setError(err.message || 'حدث خطأ أثناء الحذف')
       }
@@ -137,10 +152,7 @@ export default function RevenueRates() {
     }
   }
 
-  function getSiteName(siteId) {
-    const site = sites.find(s => s.id === siteId)
-    return site ? site.name : siteId
-  }
+  const getSiteName = (id) => lookupName(sites, id)
 
   return (
     <div className="page">
@@ -191,7 +203,7 @@ export default function RevenueRates() {
                       <td>{it.effectiveFrom}</td>
                       <td>{it.ratePerTrip}</td>
                       <td>{it.currencyCode}</td>
-                      <td>{it.exchangeRateToSAR}</td>
+                      <td>{it.exchangeRateToSar}</td>
                       <td>
                         <div style={{ display: 'flex', gap: '0.5rem' }}>
                           <button onClick={() => handleEdit(it)} className="secondary" style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}>تعديل</button>
@@ -226,33 +238,28 @@ export default function RevenueRates() {
           onSubmit={handleSubmit}
           enableReinitialize
         >
-          {({ isSubmitting }) => (
-            <Form>
-              <div className="form-grid">
-                <FormField name="siteId" type="select" label="الموقع / Site">
+          {({ values }) => (
+            <Form noValidate>
+              <FormError />
+              <FocusFirstError />
+              <FormSection title="الموقع والسريان">
+                <FormField name="siteId" type="select" label="الموقع" required autoFocus>
                   <option value="">اختر الموقع</option>
-                  {sites.map(site => (
-                    <option key={site.id} value={site.id}>{site.name}</option>
+                  {renderLookupOptions(sites, values.siteId)}
+                </FormField>
+                <FormField name="effectiveFrom" type="date" label="يسري السعر من تاريخ" required hint="يُطبّق على الورديات من هذا التاريخ حتى السعر التالي" />
+              </FormSection>
+              <FormSection title="السعر">
+                <FormField name="ratePerTrip" type="number" min="0" step="0.01" label="سعر النقلة" required inputMode="decimal" suffix={values.currencyCode} />
+                <FormField name="currencyCode" type="select" label="العملة" required>
+                  {currencyOptions.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
                   ))}
                 </FormField>
-                <FormField name="effectiveFrom" type="date" label="سريان السعر من / Effective From" />
-                <FormField name="ratePerTrip" type="number" label="سعر الرحلة / Rate Per Trip" />
-                <FormField name="currencyCode" label="رمز العملة / Currency Code" />
-                <FormField name="exchangeRateToSAR" type="number" label="سعر الصرف (إلى SAR) / Exchange Rate To SAR" />
-              </div>
-
-              <div className="form-grid" style={{ gridTemplateColumns: '1fr', marginTop: '1rem' }}>
-                <FormField name="notes" type="textarea" label="ملاحظات / Notes" rows="3" />
-              </div>
-
-              <div className="actions">
-                <button type="button" onClick={handleClose} className="secondary">
-                  إلغاء
-                </button>
-                <button type="submit" disabled={isSubmitting} className="primary">
-                  {editingItem ? 'حفظ التعديلات' : 'إضافة سعر'}
-                </button>
-              </div>
+                <FormField name="exchangeRateToSar" type="number" min="0" step="0.0001" label="سعر الصرف إلى الريال السعودي" inputMode="decimal" hint="اختياري" />
+                <FormField name="notes" type="textarea" label="ملاحظات" rows="2" maxLength={500} full />
+              </FormSection>
+              <FormActions onCancel={handleClose} submitLabel={editingItem ? 'حفظ التعديلات' : 'إضافة السعر'} />
             </Form>
           )}
         </Formik>

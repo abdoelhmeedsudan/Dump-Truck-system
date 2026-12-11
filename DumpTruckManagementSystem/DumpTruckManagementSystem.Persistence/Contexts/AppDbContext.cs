@@ -1,7 +1,9 @@
-﻿using DumpTruckManagementSystem.Domain.Configuration;
+﻿using DumpTruckManagementSystem.Domain.Common.Base;
+using DumpTruckManagementSystem.Domain.Configuration;
 using DumpTruckManagementSystem.Domain.Entities;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using System.Linq.Expressions;
 
 namespace DumpTruckManagementSystem.Persistence.Contexts
 {
@@ -39,6 +41,16 @@ namespace DumpTruckManagementSystem.Persistence.Contexts
             builder.ApplyConfiguration(new MaintenanceRecordConfiguration());
             builder.ApplyConfiguration(new RevenueRateConfiguration());
             base.OnModelCreating(builder);
+
+            // فلتر عام للحذف الناعم: أي استعلام على كيان يرث EntityBase<Guid> يستبعد المحذوف تلقائياً.
+            // للوصول للمحذوف عند الحاجة: IgnoreQueryFilters().
+            foreach (var entityType in builder.Model.GetEntityTypes()
+                         .Where(t => typeof(EntityBase<Guid>).IsAssignableFrom(t.ClrType)))
+            {
+                var e = Expression.Parameter(entityType.ClrType, "e");
+                var notDeleted = Expression.Not(Expression.Property(e, nameof(EntityBase<Guid>.IsDeleted)));
+                entityType.SetQueryFilter(Expression.Lambda(notDeleted, e));
+            }
         }
 
         //protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)

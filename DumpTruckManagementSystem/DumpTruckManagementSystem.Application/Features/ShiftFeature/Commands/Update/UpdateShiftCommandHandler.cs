@@ -1,3 +1,5 @@
+using DumpTruckManagementSystem.Shared.Exceptions;
+using DumpTruckManagementSystem.Application.Rules;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.ShiftDtos;
 using DumpTruckManagementSystem.Persistence.Contexts;
@@ -30,12 +32,9 @@ namespace DumpTruckManagementSystem.Application.Features.ShiftFeature.Commands.U
                     .FirstOrDefaultAsync(x => x.Id == request.body.Id && !x.IsDeleted, cancellationToken);
 
                 if (entity == null)
-                    return new Response<ShiftDto>
-                    {
-                        Succeeded = false,
-                        Message = "Shift not found",
-                        HttpStatusCode = HttpStatusCode.NotFound
-                    };
+                    throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
+
+                await BusinessRules.ValidateShiftAsync(_context, request.body.ShiftDate, request.body.SiteId, entity.Id, cancellationToken);
 
                 entity.ShiftDate = request.body.ShiftDate;
                 entity.SiteId = request.body.SiteId;

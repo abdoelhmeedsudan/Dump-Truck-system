@@ -1,3 +1,5 @@
+using DumpTruckManagementSystem.Shared.Exceptions;
+using DumpTruckManagementSystem.Application.Rules;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.ShiftTruckEntryDtos;
 using DumpTruckManagementSystem.Persistence.Contexts;
@@ -30,12 +32,9 @@ namespace DumpTruckManagementSystem.Application.Features.ShiftTruckEntryFeature.
                     .FirstOrDefaultAsync(x => x.Id == request.body.Id && !x.IsDeleted, cancellationToken);
 
                 if (entity == null)
-                    return new Response<ShiftTruckEntryDto>
-                    {
-                        Succeeded = false,
-                        Message = "ShiftTruckEntry not found",
-                        HttpStatusCode = HttpStatusCode.NotFound
-                    };
+                    throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
+
+                await BusinessRules.ValidateShiftTruckEntryAsync(_context, request.body.ShiftId, request.body.DumpTruckId, request.body.DriverId, request.body.TripsCount, request.body.TripUnitPrice, entity.Id, entity.DumpTruckId, entity.DriverId, cancellationToken);
 
                 entity.ShiftId = request.body.ShiftId;
                 entity.DumpTruckId = request.body.DumpTruckId;

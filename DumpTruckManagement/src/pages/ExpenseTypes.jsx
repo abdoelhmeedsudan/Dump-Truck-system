@@ -2,15 +2,18 @@ import React, { useState, useEffect } from 'react'
 import { Formik, Form } from 'formik'
 import * as Yup from 'yup'
 import FormField from '../components/FormField'
+import { FormSection, FormError, FormActions, FocusFirstError } from '../components/FormLayout'
+import { requiredText, optionalText, toText } from '../utils/validation'
 import Modal from '../components/Modal'
+import { notify } from '../components/notify'
 import Pagination from '../components/Pagination'
 import { expenseTypeApi, extractPaginatedData, extractObjectFromResponse } from '../services/apiService'
 import '../pages/styles.css'
 
 const validationSchema = Yup.object({
-  name: Yup.string().required('مطلوب'),
+  name: requiredText(100),
   isActive: Yup.boolean(),
-  notes: Yup.string()
+  notes: optionalText(500)
 })
 
 export default function ExpenseTypes() {
@@ -54,20 +57,22 @@ export default function ExpenseTypes() {
     }
   }
 
-  async function handleSubmit(values, { resetForm, setSubmitting }) {
+  async function handleSubmit(values, { resetForm, setSubmitting, setStatus }) {
     try {
-      setError(null)
+      setStatus(null)
+      const data = { ...values, name: toText(values.name), notes: toText(values.notes, null) }
       if (editingItem) {
-        await expenseTypeApi.update({ ...values, id: editingItem.id })
+        await expenseTypeApi.update({ ...data, id: editingItem.id })
       } else {
-        await expenseTypeApi.create(values)
+        await expenseTypeApi.create(data)
       }
       await loadData()
+      notify('تم الحفظ بنجاح')
       resetForm()
       setIsModalOpen(false)
       setEditingItem(null)
     } catch (err) {
-      setError(err.message || 'حدث خطأ أثناء الحفظ')
+      setStatus(err.message || 'حدث خطأ أثناء الحفظ')
       setSubmitting(false)
     }
   }
@@ -105,6 +110,7 @@ export default function ExpenseTypes() {
         setError(null)
         await expenseTypeApi.delete(id)
         await loadData()
+        notify('تم الحذف بنجاح')
       } catch (err) {
         setError(err.message || 'حدث خطأ أثناء الحذف')
       }
@@ -202,6 +208,7 @@ export default function ExpenseTypes() {
         isOpen={isModalOpen}
         onClose={handleClose}
         title={editingItem ? 'تعديل نوع مصروف' : 'إضافة نوع مصروف جديد'}
+        size="sm"
       >
         <Formik
           initialValues={editingItem || initialValues}
@@ -209,25 +216,16 @@ export default function ExpenseTypes() {
           onSubmit={handleSubmit}
           enableReinitialize
         >
-          {({ isSubmitting, values }) => (
-            <Form>
-              <div className="form-grid">
-                <FormField name="name" label="الاسم / Name" />
-                <FormField name="isActive" type="checkbox" label={values.isActive ? 'نشط' : 'غير نشط'} />
-              </div>
-
-              <div className="form-grid" style={{ gridTemplateColumns: '1fr', marginTop: '1rem' }}>
-                <FormField name="notes" type="textarea" label="ملاحظات / Notes" rows="3" />
-              </div>
-
-              <div className="actions">
-                <button type="button" onClick={handleClose} className="secondary">
-                  إلغاء
-                </button>
-                <button type="submit" disabled={isSubmitting} className="primary">
-                  {editingItem ? 'حفظ التعديلات' : 'إضافة نوع مصروف'}
-                </button>
-              </div>
+          {() => (
+            <Form noValidate>
+              <FormError />
+              <FocusFirstError />
+              <FormSection columns={1}>
+                <FormField name="name" label="اسم نوع المصروف" required maxLength={100} autoFocus placeholder="مثال: وقود" />
+                <FormField name="isActive" type="checkbox" label="نشط" hint="الأنواع غير النشطة لا تظهر عند تسجيل مصروف جديد" />
+                <FormField name="notes" type="textarea" label="ملاحظات" rows="3" maxLength={500} />
+              </FormSection>
+              <FormActions onCancel={handleClose} submitLabel={editingItem ? 'حفظ التعديلات' : 'إضافة النوع'} />
             </Form>
           )}
         </Formik>

@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+﻿using DumpTruckManagementSystem.Shared.Exceptions;
+using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.DriverDtos;
 using DumpTruckManagementSystem.Application.Features.DriverFeature.Queries.Query;
 using DumpTruckManagementSystem.Domain.Entities;
@@ -29,12 +30,7 @@ namespace DumpTruckManagementSystem.Application.Features.DriverFeature.Queries.H
 
             if (driver == null)
             {
-                return new Response<DriverDto>
-                {
-                    Succeeded = false,
-                    Message = "Driver not found",
-                    HttpStatusCode = System.Net.HttpStatusCode.NotFound
-                };
+                throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
             }
 
             var mappedResult = _mapper.Map<DriverDto>(driver);

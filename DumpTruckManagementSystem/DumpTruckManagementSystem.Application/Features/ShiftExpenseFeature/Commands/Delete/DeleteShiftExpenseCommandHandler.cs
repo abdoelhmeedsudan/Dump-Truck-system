@@ -1,3 +1,4 @@
+using DumpTruckManagementSystem.Shared.Exceptions;
 using DumpTruckManagementSystem.Persistence.Contexts;
 using DumpTruckManagementSystem.Shared.Wrappers;
 using MediatR;
@@ -26,12 +27,7 @@ namespace DumpTruckManagementSystem.Application.Features.ShiftExpenseFeature.Com
                     .FirstOrDefaultAsync(x => x.Id == request.id && !x.IsDeleted, cancellationToken);
 
                 if (entity == null)
-                    return new Response<bool>
-                    {
-                        Succeeded = false,
-                        Message = "ShiftExpense not found",
-                        HttpStatusCode = HttpStatusCode.NotFound
-                    };
+                    throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
 
                 entity.IsDeleted = true;
                 entity.EditAt = DateTime.Now;

@@ -1,3 +1,4 @@
+using DumpTruckManagementSystem.Application.Rules;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.DriverDtos;
 using DumpTruckManagementSystem.Domain.Entities;
@@ -26,6 +27,8 @@ namespace DumpTruckManagementSystem.Application.Features.DriverFeature.Commands.
         {
             try
             {
+                await BusinessRules.ValidateDriverAsync(_context, request.body.FullName, request.body.NationalId, null, cancellationToken);
+
                 var entity = _mapper.Map<Driver>(request.body);
                 entity.CreatedBy = request.userId.ToString();
                 _context.Drivers.Add(entity);

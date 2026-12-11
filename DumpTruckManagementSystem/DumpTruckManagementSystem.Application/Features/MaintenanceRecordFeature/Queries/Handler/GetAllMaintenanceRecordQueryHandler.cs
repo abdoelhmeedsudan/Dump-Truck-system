@@ -27,6 +27,24 @@ namespace DumpTruckManagementSystem.Application.Features.MaintenanceRecordFeatur
                 .AsNoTracking()
                 .Where(x => !x.IsDeleted);
 
+            if (request.Param.Status.HasValue)
+            {
+                var status = request.Param.Status.Value;
+                query = query.Where(x => x.Status == status);
+            }
+
+            if (request.Param.FromDate.HasValue)
+            {
+                var v = request.Param.FromDate.Value;
+                query = query.Where(x => x.MaintenanceDate >= v);
+            }
+
+            if (request.Param.ToDate.HasValue)
+            {
+                var v = request.Param.ToDate.Value;
+                query = query.Where(x => x.MaintenanceDate <= v);
+            }
+
             if (request.Param.DumpTruckId.HasValue)
             {
                 query = query.Where(x => x.DumpTruckId == request.Param.DumpTruckId.Value);

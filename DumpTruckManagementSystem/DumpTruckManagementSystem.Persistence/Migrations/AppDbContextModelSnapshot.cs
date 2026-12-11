@@ -100,7 +100,7 @@ namespace DumpTruckManagementSystem.Persistence.Migrations
                             LockoutEnabled = false,
                             NormalizedEmail = "ADMIN@ADMIN.COM",
                             NormalizedUserName = "ADMIN",
-                            PasswordHash = "AQAAAAIAAYagAAAAENq8WKijfyiAgO+OMpY60mbvuMrueQ76KVsnegehkOVI3pt9Fdh9Fnzl6dL2Fzag3g==",
+                            PasswordHash = "AQAAAAIAAYagAAAAEJGSteaubeV3gaXK6hoZ8z1ECLQ27nXwQVvFx2PwUklNuzCYuzp07I1hHW0pnvEEIQ==",
                             PhoneNumberConfirmed = false,
                             SecurityStamp = "4C2A4CE2-CD12-4A98-BCBC-0BB1C58184D2",
                             TwoFactorEnabled = false,
@@ -278,6 +278,9 @@ namespace DumpTruckManagementSystem.Persistence.Migrations
                     b.Property<string>("EditBy")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
@@ -297,14 +300,24 @@ namespace DumpTruckManagementSystem.Persistence.Migrations
                     b.Property<decimal>("PartsCost")
                         .HasColumnType("decimal(10,2)");
 
+                    b.Property<int>("Status")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(2);
+
                     b.Property<decimal>("TotalCost")
                         .HasColumnType("decimal(10,2)");
 
+                    b.Property<bool>("TruckStopped")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.HasKey("Id");
 
-                    b.HasIndex("DumpTruckId");
-
                     b.HasIndex("MaintenanceTypeId");
+
+                    b.HasIndex("DumpTruckId", "Status");
 
                     b.ToTable("MaintenanceRecords", (string)null);
                 });
@@ -327,6 +340,12 @@ namespace DumpTruckManagementSystem.Persistence.Migrations
 
                     b.Property<string>("EditBy")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("IntervalDays")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IntervalTrips")
+                        .HasColumnType("int");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()

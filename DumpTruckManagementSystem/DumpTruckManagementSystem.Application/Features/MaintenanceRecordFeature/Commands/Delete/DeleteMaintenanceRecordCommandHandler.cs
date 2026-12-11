@@ -1,3 +1,6 @@
+using DumpTruckManagementSystem.Application.Rules;
+using DumpTruckManagementSystem.Domain.Enums;
+using DumpTruckManagementSystem.Shared.Exceptions;
 using DumpTruckManagementSystem.Persistence.Contexts;
 using DumpTruckManagementSystem.Shared.Wrappers;
 using MediatR;
@@ -26,18 +29,17 @@ namespace DumpTruckManagementSystem.Application.Features.MaintenanceRecordFeatur
                     .FirstOrDefaultAsync(x => x.Id == request.id && !x.IsDeleted, cancellationToken);
 
                 if (entity == null)
-                    return new Response<bool>
-                    {
-                        Succeeded = false,
-                        Message = "MaintenanceRecord not found",
-                        HttpStatusCode = HttpStatusCode.NotFound
-                    };
+                    throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
 
                 entity.IsDeleted = true;
                 entity.EditAt = DateTime.Now;
                 entity.EditBy = request.userId.ToString();
 
                 _context.MaintenanceRecords.Update(entity);
+
+                // حذف صيانة مفتوحة أوقفت القلاب → يعود القلاب نشطاً إن لم تبقَ صيانة متوقفة أخرى
+                if (entity.Status == MaintenanceStatus.Open && entity.TruckStopped)
+                    await MaintenanceWorkflow.ReleaseTruckIfNoOpenAsync(_context, entity.DumpTruckId, entity.Id, entity.EditBy!, cancellationToken);
                 var deleted = await _context.SaveChangesAsync(cancellationToken);
 
                 if (deleted > 0)

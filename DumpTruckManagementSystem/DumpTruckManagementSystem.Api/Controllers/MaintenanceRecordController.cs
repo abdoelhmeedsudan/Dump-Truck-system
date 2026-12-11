@@ -1,3 +1,5 @@
+using DumpTruckManagementSystem.Application.Features.MaintenanceRecordFeature.Queries.Preventive;
+using DumpTruckManagementSystem.Application.Features.MaintenanceRecordFeature.Commands.Complete;
 using DumpTruckManagementSystem.Application.Dtos.MaintenanceRecordDtos;
 using DumpTruckManagementSystem.Application.Features.MaintenanceRecordFeature.Commands.Create;
 using DumpTruckManagementSystem.Application.Features.MaintenanceRecordFeature.Commands.Delete;
@@ -19,6 +21,13 @@ namespace DumpTruckManagementSystem.Api.Controllers
             return await APIExecute(new GetAllMaintenanceRecordQuery(param));
         }
 
+        /// <summary>جدول الصيانة الدورية (onlyAlerts=true: المستحقة/القريبة/المتأخرة فقط).</summary>
+        [HttpGet("preventive")]
+        public async Task<IActionResult> GetPreventiveAsync([FromQuery] bool onlyAlerts = false)
+        {
+            return await APIExecute(new GetPreventiveMaintenanceQuery(onlyAlerts));
+        }
+
         [HttpGet("{id}")]
         public async Task<IActionResult> GetByIdAsync(Guid id)
         {
@@ -37,6 +46,14 @@ namespace DumpTruckManagementSystem.Api.Controllers
         {
             var userId = Guid.TryParse(CurrentUserId, out var parsedUserId) ? parsedUserId : Guid.Empty;
             return await APIExecute(new UpdateMaintenanceRecordCommand(userId, body));
+        }
+
+        /// <summary>إنهاء صيانة مفتوحة.</summary>
+        [HttpPost("{id}/complete")]
+        public async Task<IActionResult> CompleteAsync(Guid id, [FromBody] CompleteMaintenanceRecordDto body)
+        {
+            var userId = Guid.TryParse(CurrentUserId, out var parsedUserId) ? parsedUserId : Guid.Empty;
+            return await APIExecute(new CompleteMaintenanceRecordCommand(userId, id, body));
         }
 
         [HttpDelete("{id}")]

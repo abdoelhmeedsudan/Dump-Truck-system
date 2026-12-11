@@ -1,3 +1,5 @@
+using DumpTruckManagementSystem.Shared.Exceptions;
+using DumpTruckManagementSystem.Application.Rules;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.ExpenseTypeDtos;
 using DumpTruckManagementSystem.Domain.Entities;
@@ -31,12 +33,9 @@ namespace DumpTruckManagementSystem.Application.Features.ExpenseTypeFeature.Comm
                     .FirstOrDefaultAsync(x => x.Id == request.body.Id && !x.IsDeleted, cancellationToken);
 
                 if (entity == null)
-                    return new Response<ExpenseTypeDto>
-                    {
-                        Succeeded = false,
-                        Message = "ExpenseType not found",
-                        HttpStatusCode = HttpStatusCode.NotFound
-                    };
+                    throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
+
+                await BusinessRules.ValidateExpenseTypeAsync(_context, request.body.Name, entity.Id, cancellationToken);
 
                 // Update entity properties
                 entity.Name = request.body.Name;

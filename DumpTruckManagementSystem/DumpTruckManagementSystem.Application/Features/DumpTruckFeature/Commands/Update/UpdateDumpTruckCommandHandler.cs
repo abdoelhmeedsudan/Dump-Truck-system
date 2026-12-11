@@ -1,3 +1,5 @@
+using DumpTruckManagementSystem.Shared.Exceptions;
+using DumpTruckManagementSystem.Application.Rules;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.DumpTruckDtos;
 using DumpTruckManagementSystem.Domain.Entities;
@@ -31,12 +33,9 @@ namespace DumpTruckManagementSystem.Application.Features.DumpTruckFeature.Comman
                     .FirstOrDefaultAsync(x => x.Id == request.body.Id && !x.IsDeleted, cancellationToken);
 
                 if (entity == null)
-                    return new Response<DumpTruckDto>
-                    {
-                        Succeeded = false,
-                        Message = "DumpTruck not found",
-                        HttpStatusCode = HttpStatusCode.NotFound
-                    };
+                    throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
+
+                await BusinessRules.ValidateDumpTruckAsync(_context, request.body.TruckNumber, request.body.PlateNumber, request.body.LoadCapacity, entity.Id, cancellationToken);
 
                 entity.TruckNumber = request.body.TruckNumber;
                 entity.PlateNumber = request.body.PlateNumber;

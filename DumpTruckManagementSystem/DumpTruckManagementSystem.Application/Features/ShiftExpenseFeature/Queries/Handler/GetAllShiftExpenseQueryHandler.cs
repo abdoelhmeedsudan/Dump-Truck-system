@@ -27,6 +27,30 @@ namespace DumpTruckManagementSystem.Application.Features.ShiftExpenseFeature.Que
                 .AsNoTracking()
                 .Where(x => !x.IsDeleted);
 
+            if (request.Param.FromDate.HasValue)
+            {
+                var v = request.Param.FromDate.Value;
+                query = query.Where(x => x.ShiftTruckEntry.Shift.ShiftDate >= v);
+            }
+
+            if (request.Param.ToDate.HasValue)
+            {
+                var v = request.Param.ToDate.Value;
+                query = query.Where(x => x.ShiftTruckEntry.Shift.ShiftDate <= v);
+            }
+
+            if (request.Param.SiteId.HasValue)
+            {
+                var v = request.Param.SiteId.Value;
+                query = query.Where(x => x.ShiftTruckEntry.Shift.SiteId == v);
+            }
+
+            if (request.Param.DumpTruckId.HasValue)
+            {
+                var v = request.Param.DumpTruckId.Value;
+                query = query.Where(x => x.ShiftTruckEntry.DumpTruckId == v);
+            }
+
             if (request.Param.ShiftTruckEntryId.HasValue)
             {
                 query = query.Where(x => x.ShiftTruckEntryId == request.Param.ShiftTruckEntryId.Value);
@@ -44,7 +68,8 @@ namespace DumpTruckManagementSystem.Application.Features.ShiftExpenseFeature.Que
             }
 
             var projectedQuery = query
-                .OrderByDescending(x => x.CreatedAt)
+                .OrderByDescending(x => x.ShiftTruckEntry.Shift.ShiftDate)
+                .ThenByDescending(x => x.CreatedAt)
                 .ProjectTo<ShiftExpenseDto>(_mapper.ConfigurationProvider);
 
             var data = await PagedList<ShiftExpenseDto>.ToPagedListAsync(

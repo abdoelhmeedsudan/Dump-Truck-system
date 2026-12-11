@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+﻿using DumpTruckManagementSystem.Application.Rules;
+using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.ExpenseTypeDtos;
 using DumpTruckManagementSystem.Domain.Entities;
 using DumpTruckManagementSystem.Persistence.Contexts;
@@ -28,6 +29,8 @@ namespace DumpTruckManagementSystem.Application.Features.ExpenseTypeFeature.Comm
             {
 
                 // Code to perform the main action
+                await BusinessRules.ValidateExpenseTypeAsync(_context, request.body.Name, null, cancellationToken);
+
                 var entity = _mapper.Map<ExpenseType>(request.body);
                 _context.ExpenseTypes.Add(entity);
 

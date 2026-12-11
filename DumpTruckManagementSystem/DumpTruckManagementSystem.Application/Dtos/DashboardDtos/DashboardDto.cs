@@ -44,5 +44,9 @@ namespace DumpTruckManagementSystem.Application.Dtos.DashboardDtos
         /// إحصائيات المواقع
         /// </summary>
         public List<SiteStatisticsDto> SiteStatistics { get; set; } = new();
+        /// <summary>
+        /// تنبيهات (قلاب متوقف، صيانة طويلة، مصاريف مرتفعة)
+        /// </summary>
+        public List<DashboardAlertDto> Alerts { get; set; } = new();
     }
 }

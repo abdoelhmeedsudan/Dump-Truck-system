@@ -2,17 +2,21 @@ import React, { useState, useEffect } from 'react'
 import { Formik, Form } from 'formik'
 import * as Yup from 'yup'
 import FormField from '../components/FormField'
+import { FormSection, FormError, FormActions, FocusFirstError } from '../components/FormLayout'
+import { requiredText, optionalText, phone, toText } from '../utils/validation'
 import Modal from '../components/Modal'
+import { notify } from '../components/notify'
 import Pagination from '../components/Pagination'
 import { driverApi, extractPaginatedData, extractObjectFromResponse } from '../services/apiService'
 import '../pages/styles.css'
 
+// Limits follow the database: FullName 100, Phone 20, NationalId 50
 const validationSchema = Yup.object({
-  fullName: Yup.string().required('مطلوب'),
-  phoneNumber: Yup.string().required('مطلوب'),
-  nationalId: Yup.string().required('مطلوب'),
+  fullName: requiredText(100),
+  phoneNumber: phone(20),
+  nationalId: requiredText(50),
   isActive: Yup.boolean(),
-  notes: Yup.string()
+  notes: optionalText(500)
 })
 
 export default function Drivers() {
@@ -59,20 +63,28 @@ export default function Drivers() {
     }
   }
 
-  async function handleSubmit(values, { resetForm, setSubmitting }) {
+  async function handleSubmit(values, { resetForm, setSubmitting, setStatus }) {
     try {
-      setError(null)
+      setStatus(null)
+      const data = {
+        ...values,
+        fullName: toText(values.fullName),
+        phoneNumber: toText(values.phoneNumber),
+        nationalId: toText(values.nationalId),
+        notes: toText(values.notes, null)
+      }
       if (editingItem) {
-        await driverApi.update({ ...values, id: editingItem.id })
+        await driverApi.update({ ...data, id: editingItem.id })
       } else {
-        await driverApi.create(values)
+        await driverApi.create(data)
       }
       await loadData()
+      notify('تم الحفظ بنجاح')
       resetForm()
       setIsModalOpen(false)
       setEditingItem(null)
     } catch (err) {
-      setError(err.message || 'حدث خطأ أثناء الحفظ')
+      setStatus(err.message || 'حدث خطأ أثناء الحفظ')
       setSubmitting(false)
     }
   }
@@ -112,6 +124,7 @@ export default function Drivers() {
         setError(null)
         await driverApi.delete(id)
         await loadData()
+        notify('تم الحذف بنجاح')
       } catch (err) {
         setError(err.message || 'حدث خطأ أثناء الحذف')
       }
@@ -224,27 +237,20 @@ export default function Drivers() {
           onSubmit={handleSubmit}
           enableReinitialize
         >
-          {({ isSubmitting, values }) => (
-            <Form>
-              <div className="form-grid">
-                <FormField name="fullName" label="الاسم الكامل / Full Name" />
-                <FormField name="phoneNumber" label="رقم الجوال / Phone Number" />
-                <FormField name="nationalId" label="الهوية / National ID" />
-                <FormField name="isActive" type="checkbox" label={values.isActive ? 'نشط' : 'غير نشط'} />
-              </div>
-
-              <div className="form-grid" style={{ gridTemplateColumns: '1fr', marginTop: '1rem' }}>
-                <FormField name="notes" type="textarea" label="ملاحظات / Notes" rows="3" />
-              </div>
-
-              <div className="actions">
-                <button type="button" onClick={handleClose} className="secondary">
-                  إلغاء
-                </button>
-                <button type="submit" disabled={isSubmitting} className="primary">
-                  {editingItem ? 'حفظ التعديلات' : 'إضافة سائق'}
-                </button>
-              </div>
+          {() => (
+            <Form noValidate>
+              <FormError />
+              <FocusFirstError />
+              <FormSection title="البيانات الشخصية">
+                <FormField name="fullName" label="الاسم الكامل" required maxLength={100} autoFocus full />
+                <FormField name="nationalId" label="رقم الهوية" required maxLength={50} dir="ltr" hint="لا يمكن تكراره لسائق آخر" />
+                <FormField name="phoneNumber" type="tel" label="رقم الجوال" required maxLength={20} dir="ltr" placeholder="+249 9xx xxx xxx" inputMode="tel" />
+              </FormSection>
+              <FormSection title="الحالة">
+                <FormField name="isActive" type="checkbox" label="سائق نشط" hint="السائق غير النشط لا يمكن تسجيله في الورديات" full />
+                <FormField name="notes" type="textarea" label="ملاحظات" rows="3" maxLength={500} full />
+              </FormSection>
+              <FormActions onCancel={handleClose} submitLabel={editingItem ? 'حفظ التعديلات' : 'إضافة السائق'} />
             </Form>
           )}
         </Formik>

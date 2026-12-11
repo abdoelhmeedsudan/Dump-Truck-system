@@ -16,132 +16,77 @@ function removeAuthToken() {
 }
 
 // Helper function to extract array from API response
+// Supports: [...], { items }, { data: [...] }, { data: { items } }, { data: { data } }, { results }
 export function extractArrayFromResponse(data) {
-  console.log('[extractArrayFromResponse] Input data:', data)
-  console.log('[extractArrayFromResponse] Data type:', typeof data)
-  console.log('[extractArrayFromResponse] Is null/undefined?', data == null)
-  console.log('[extractArrayFromResponse] Is array?', Array.isArray(data))
+  if (data == null) return []
+  if (Array.isArray(data)) return data
+  if (typeof data !== 'object') return []
 
-  // Handle null or undefined
-  if (data == null) {
-    console.log('[extractArrayFromResponse] Data is null/undefined, returning empty array')
-    return []
-  }
-
-  // If it's already an array, return it
-  if (Array.isArray(data)) {
-    console.log('[extractArrayFromResponse] Data is array, returning as is')
-    return data
-  }
-
-  // If it's an object, check for common array properties
-  if (typeof data === 'object') {
-    console.log('[extractArrayFromResponse] Data is object, checking properties')
-
-    // Check for nested structure: data.data.items (API response structure)
-    if (data.data && typeof data.data === 'object') {
-      if (Array.isArray(data.data.items)) {
-        console.log('[extractArrayFromResponse] Found data.data.items array')
-        return data.data.items
-      }
-      if (Array.isArray(data.data.data)) {
-        console.log('[extractArrayFromResponse] Found data.data.data array')
-        return data.data.data
-      }
-    }
-
-    // Check for direct properties
-    if (Array.isArray(data.items)) {
-      console.log('[extractArrayFromResponse] Found data.items array')
-      return data.items
-    }
-    if (Array.isArray(data.data)) {
-      console.log('[extractArrayFromResponse] Found data.data array')
-      return data.data
-    }
-    if (Array.isArray(data.results)) {
-      console.log('[extractArrayFromResponse] Found data.results array')
-      return data.results
-    }
-
-    console.log('[extractArrayFromResponse] Object has no array properties, keys:', Object.keys(data))
-  }
-
-  // For any other case (primitive, unexpected structure), return empty array
-  console.log('[extractArrayFromResponse] Unexpected structure, returning empty array')
-  return []
+  const candidates = [data.data?.items, data.data?.data, data.items, data.data, data.results]
+  return candidates.find(Array.isArray) || []
 }
 
 // Helper function to extract paginated data from API response
 export function extractPaginatedData(data) {
-  console.log('[extractPaginatedData] Input data:', data)
-
-  if (data == null) {
-    return { items: [], currentPage: 1, totalPages: 1, totalCount: 0 }
-  }
-
-  // Check api response structure (data.data is the payload)
-  if (data.data && typeof data.data === 'object') {
-    // If it has items array, it's likely the paginated object
-    if (Array.isArray(data.data.items)) {
-      return {
-        items: data.data.items,
-        currentPage: data.data.currentPage || 1,
-        totalPages: data.data.totalPages || 1,
-        totalCount: data.data.totalCount || 0,
-        pageSize: data.data.pageSize || 10,
-        hasPrevious: data.data.hasPrevious || false,
-        hasNext: data.data.hasNext || false
-      }
+  const page = data?.data
+  if (page && typeof page === 'object' && Array.isArray(page.items)) {
+    return {
+      items: page.items,
+      currentPage: page.currentPage || 1,
+      totalPages: page.totalPages || 1,
+      totalCount: page.totalCount || 0,
+      pageSize: page.pageSize || 10,
+      hasPrevious: page.hasPrevious || false,
+      hasNext: page.hasNext || false
     }
   }
 
   // Fallback for non-standard responses
   const items = extractArrayFromResponse(data)
-  return {
-    items,
-    currentPage: 1,
-    totalPages: 1,
-    totalCount: items.length
-  }
+  return { items, currentPage: 1, totalPages: 1, totalCount: items.length }
 }
 
 // Helper function to extract object from API response (for getById)
 export function extractObjectFromResponse(data) {
-  console.log('[extractObjectFromResponse] Input data:', data)
-  console.log('[extractObjectFromResponse] Data type:', typeof data)
-  console.log('[extractObjectFromResponse] Is null/undefined?', data == null)
-
-  // Handle null or undefined
-  if (data == null) {
-    console.log('[extractObjectFromResponse] Data is null/undefined, returning null')
-    return null
-  }
-
-  // If it's already an object (not array), check if it has the data we need
+  if (data == null) return null
   if (typeof data === 'object' && !Array.isArray(data)) {
-    // Check for nested structure: data.data (API response structure)
-    if (data.data && typeof data.data === 'object' && !Array.isArray(data.data)) {
-      // Check if data.data has the actual object properties (not just metadata)
-      if (data.data.id || Object.keys(data.data).length > 0) {
-        console.log('[extractObjectFromResponse] Found data.data object')
-        return data.data
-      }
+    const inner = data.data
+    if (inner && typeof inner === 'object' && !Array.isArray(inner) && Object.keys(inner).length > 0) {
+      return inner
     }
-
-    // Check if the object itself has the properties we need (like id, name, etc.)
-    // If it has common entity properties, return it as is
-    if (data.id || Object.keys(data).length > 0) {
-      console.log('[extractObjectFromResponse] Data is already the object, returning as is')
-      return data
-    }
-
-    console.log('[extractObjectFromResponse] Object structure:', Object.keys(data))
   }
-
-  // For any other case, return the data as is
-  console.log('[extractObjectFromResponse] Returning data as is')
   return data
+}
+
+// Builds a query string from a params object: { siteId: 'x', fromDate: '2026-01-01' } → SiteId=x&FromDate=2026-01-01
+// Empty values ('' / null / undefined) are skipped.
+export function toQuery(params = {}) {
+  const query = new URLSearchParams()
+  Object.entries(params).forEach(([key, value]) => {
+    if (value === '' || value === null || value === undefined) return
+    query.append(key.charAt(0).toUpperCase() + key.slice(1), value)
+  })
+  return query.toString()
+}
+
+// Builds a readable message from an error body. Handles both shapes the API returns:
+//  - Response<T>:            { message, errors: ['...'] }
+//  - ASP.NET ProblemDetails: { title, errors: { Field: ['...'] } }  (automatic model validation)
+function readErrorMessage(error) {
+  if (!error || typeof error !== 'object') return null
+  let details = []
+  if (Array.isArray(error.errors)) {
+    details = error.errors
+  } else if (error.errors && typeof error.errors === 'object') {
+    details = Object.values(error.errors).flat()
+  }
+  details = details.filter(d => typeof d === 'string' && d.trim())
+
+  // A generic message ("بيانات غير صحيحة") is more useful with its details
+  if (error.message && details.length) return `${error.message}: ${details.join('، ')}`
+  if (error.message) return error.message
+  if (details.length) return details.join('، ')
+  return error.title || null
 }
 
 // Base fetch function with auth
@@ -158,215 +103,75 @@ async function apiRequest(endpoint, options = {}) {
     },
   }
 
+  let response
   try {
-    console.log('[apiRequest] Making request to:', url)
-    console.log('[apiRequest] Request config:', {
-      method: config.method || 'GET',
-      headers: config.headers,
-      hasBody: !!config.body
-    })
-    const response = await fetch(url, config)
-    console.log('[apiRequest] Response status:', response.status)
-    console.log('[apiRequest] Response ok:', response.ok)
+    response = await fetch(url, config)
+  } catch {
+    throw new Error('تعذر الاتصال بالخادم، تحقق من الاتصال وحاول مرة أخرى')
+  }
 
-    if (response.status === 401) {
-      console.log('[apiRequest] Unauthorized, redirecting to auth')
-      removeAuthToken()
-      globalThis.location.href = '/auth'
-      throw new Error('Unauthorized')
-    }
+  if (response.status === 401) {
+    removeAuthToken()
+    globalThis.location.href = '/auth'
+    throw new Error('Unauthorized')
+  }
 
-    if (!response.ok) {
-      console.error('[apiRequest] Response not ok, status:', response.status)
-      const error = await response.json().catch(() => {
-        console.error('[apiRequest] Failed to parse error response as JSON')
-        return { message: 'An error occurred' }
-      })
-      console.error('[apiRequest] Error response:', error)
-      throw new Error(error.message || `HTTP error! status: ${response.status}`)
-    }
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}))
+    throw new Error(readErrorMessage(error) || `حدث خطأ في الخادم (${response.status})`)
+  }
 
-    // Handle empty responses
-    const contentType = response.headers.get('content-type')
-    console.log('[apiRequest] Response content-type:', contentType)
-    if (contentType?.includes('application/json')) {
-      const jsonData = await response.json()
-      console.log('[apiRequest] Response JSON data:', jsonData)
-      return jsonData
-    }
-    console.log('[apiRequest] Response is not JSON, returning null')
-    return null
-  } catch (error) {
-    console.error('[apiRequest] API Request Error:', error)
-    console.error('[apiRequest] Error details:', {
-      message: error.message,
-      stack: error.stack,
-      name: error.name,
-      url: url
-    })
-    throw error
+  const contentType = response.headers.get('content-type')
+  return contentType?.includes('application/json') ? response.json() : null
+}
+
+// Standard CRUD endpoints for a resource. getAll accepts any filter/paging params
+// (camelCase), e.g. { pageNumber, pageSize, searchTerm, isActive, siteId, fromDate, toDate }.
+function crudApi(resource) {
+  return {
+    getAll: (params = {}) => apiRequest(`/${resource}?${toQuery(params)}`),
+    getById: (id) => apiRequest(`/${resource}/${id}`),
+    create: (data) => apiRequest(`/${resource}`, { method: 'POST', body: JSON.stringify(data) }),
+    update: (data) => apiRequest(`/${resource}`, { method: 'PUT', body: JSON.stringify(data) }),
+    delete: (id) => apiRequest(`/${resource}/${id}`, { method: 'DELETE' }),
   }
 }
 
-// Driver API
-export const driverApi = {
-  getAll: (params = {}) => {
-    const queryParams = new URLSearchParams()
-    if (params.searchTerm) queryParams.append('SearchTerm', params.searchTerm)
-    if (params.isActive !== undefined) queryParams.append('IsActive', params.isActive)
-    if (params.pageNumber) queryParams.append('PageNumber', params.pageNumber)
-    if (params.pageSize) queryParams.append('PageSize', params.pageSize)
-    return apiRequest(`/Driver?${queryParams.toString()}`)
-  },
-  getById: (id) => apiRequest(`/Driver/${id}`),
-  create: (data) => apiRequest('/Driver', { method: 'POST', body: JSON.stringify(data) }),
-  update: (data) => apiRequest('/Driver', { method: 'PUT', body: JSON.stringify(data) }),
-  delete: (id) => apiRequest(`/Driver/${id}`, { method: 'DELETE' }),
-}
-
-// DumpTruck API
-export const dumpTruckApi = {
-  getAll: (params = {}) => {
-    const queryParams = new URLSearchParams()
-    if (params.searchTerm) queryParams.append('SearchTerm', params.searchTerm)
-    if (params.pageNumber) queryParams.append('PageNumber', params.pageNumber)
-    if (params.pageSize) queryParams.append('PageSize', params.pageSize)
-    return apiRequest(`/DumpTruck?${queryParams.toString()}`)
-  },
-  getById: (id) => apiRequest(`/DumpTruck/${id}`),
-  create: (data) => apiRequest('/DumpTruck', { method: 'POST', body: JSON.stringify(data) }),
-  update: (data) => apiRequest('/DumpTruck', { method: 'PUT', body: JSON.stringify(data) }),
-  delete: (id) => apiRequest(`/DumpTruck/${id}`, { method: 'DELETE' }),
-}
-
-// Site API
-export const siteApi = {
-  getAll: (params = {}) => {
-    const queryParams = new URLSearchParams()
-    if (params.searchTerm) queryParams.append('SearchTerm', params.searchTerm)
-    if (params.pageNumber) queryParams.append('PageNumber', params.pageNumber)
-    if (params.pageSize) queryParams.append('PageSize', params.pageSize)
-    return apiRequest(`/Site?${queryParams.toString()}`)
-  },
-  getById: (id) => apiRequest(`/Site/${id}`),
-  create: (data) => apiRequest('/Site', { method: 'POST', body: JSON.stringify(data) }),
-  update: (data) => apiRequest('/Site', { method: 'PUT', body: JSON.stringify(data) }),
-  delete: (id) => apiRequest(`/Site/${id}`, { method: 'DELETE' }),
-}
-
-// Shift API
-export const shiftApi = {
-  getAll: (params = {}) => {
-    const queryParams = new URLSearchParams()
-    if (params.searchTerm) queryParams.append('SearchTerm', params.searchTerm)
-    if (params.siteId) queryParams.append('SiteId', params.siteId)
-    if (params.pageNumber) queryParams.append('PageNumber', params.pageNumber)
-    if (params.pageSize) queryParams.append('PageSize', params.pageSize)
-    return apiRequest(`/Shift?${queryParams.toString()}`)
-  },
-  getById: (id) => apiRequest(`/Shift/${id}`),
-  create: (data) => apiRequest('/Shift', { method: 'POST', body: JSON.stringify(data) }),
-  update: (data) => apiRequest('/Shift', { method: 'PUT', body: JSON.stringify(data) }),
-  delete: (id) => apiRequest(`/Shift/${id}`, { method: 'DELETE' }),
-}
-
-// ShiftTruckEntry API
-export const shiftTruckEntryApi = {
-  getAll: (params = {}) => {
-    const queryParams = new URLSearchParams()
-    if (params.searchTerm) queryParams.append('SearchTerm', params.searchTerm)
-    if (params.shiftId) queryParams.append('ShiftId', params.shiftId)
-    if (params.dumpTruckId) queryParams.append('DumpTruckId', params.dumpTruckId)
-    if (params.pageNumber) queryParams.append('PageNumber', params.pageNumber)
-    if (params.pageSize) queryParams.append('PageSize', params.pageSize)
-    return apiRequest(`/ShiftTruckEntry?${queryParams.toString()}`)
-  },
-  getById: (id) => apiRequest(`/ShiftTruckEntry/${id}`),
-  create: (data) => apiRequest('/ShiftTruckEntry', { method: 'POST', body: JSON.stringify(data) }),
-  update: (data) => apiRequest('/ShiftTruckEntry', { method: 'PUT', body: JSON.stringify(data) }),
-  delete: (id) => apiRequest(`/ShiftTruckEntry/${id}`, { method: 'DELETE' }),
-}
-
-// ExpenseType API
-export const expenseTypeApi = {
-  getAll: (params = {}) => {
-    const queryParams = new URLSearchParams()
-    if (params.searchTerm) queryParams.append('SearchTerm', params.searchTerm)
-    if (params.isActive !== undefined) queryParams.append('IsActive', params.isActive)
-    if (params.pageNumber) queryParams.append('PageNumber', params.pageNumber)
-    if (params.pageSize) queryParams.append('PageSize', params.pageSize)
-    return apiRequest(`/ExpenseType?${queryParams.toString()}`)
-  },
-  getById: (id) => apiRequest(`/ExpenseType/${id}`),
-  create: (data) => apiRequest('/ExpenseType', { method: 'POST', body: JSON.stringify(data) }),
-  update: (data) => apiRequest('/ExpenseType', { method: 'PUT', body: JSON.stringify(data) }),
-  delete: (id) => apiRequest(`/ExpenseType/${id}`, { method: 'DELETE' }),
-}
-
-// ShiftExpense API
-export const shiftExpenseApi = {
-  getAll: (params = {}) => {
-    const queryParams = new URLSearchParams()
-    if (params.searchTerm) queryParams.append('SearchTerm', params.searchTerm)
-    if (params.shiftTruckEntryId) queryParams.append('ShiftTruckEntryId', params.shiftTruckEntryId)
-    if (params.expenseTypeId) queryParams.append('ExpenseTypeId', params.expenseTypeId)
-    if (params.pageNumber) queryParams.append('PageNumber', params.pageNumber)
-    if (params.pageSize) queryParams.append('PageSize', params.pageSize)
-    return apiRequest(`/ShiftExpense?${queryParams.toString()}`)
-  },
-  getById: (id) => apiRequest(`/ShiftExpense/${id}`),
-  create: (data) => apiRequest('/ShiftExpense', { method: 'POST', body: JSON.stringify(data) }),
-  update: (data) => apiRequest('/ShiftExpense', { method: 'PUT', body: JSON.stringify(data) }),
-  delete: (id) => apiRequest(`/ShiftExpense/${id}`, { method: 'DELETE' }),
-}
-
-// MaintenanceType API
-export const maintenanceTypeApi = {
-  getAll: (params = {}) => {
-    const queryParams = new URLSearchParams()
-    if (params.searchTerm) queryParams.append('SearchTerm', params.searchTerm)
-    if (params.isActive !== undefined) queryParams.append('IsActive', params.isActive)
-    if (params.pageNumber) queryParams.append('PageNumber', params.pageNumber)
-    if (params.pageSize) queryParams.append('PageSize', params.pageSize)
-    return apiRequest(`/MaintenanceType?${queryParams.toString()}`)
-  },
-  getById: (id) => apiRequest(`/MaintenanceType/${id}`),
-  create: (data) => apiRequest('/MaintenanceType', { method: 'POST', body: JSON.stringify(data) }),
-  update: (data) => apiRequest('/MaintenanceType', { method: 'PUT', body: JSON.stringify(data) }),
-  delete: (id) => apiRequest(`/MaintenanceType/${id}`, { method: 'DELETE' }),
-}
-
-// MaintenanceRecord API
+export const driverApi = crudApi('Driver')
+export const dumpTruckApi = crudApi('DumpTruck')
+export const siteApi = crudApi('Site')
+export const shiftApi = crudApi('Shift')
+export const shiftTruckEntryApi = crudApi('ShiftTruckEntry')
+export const expenseTypeApi = crudApi('ExpenseType')
+export const shiftExpenseApi = crudApi('ShiftExpense')
+export const maintenanceTypeApi = crudApi('MaintenanceType')
 export const maintenanceRecordApi = {
-  getAll: (params = {}) => {
-    const queryParams = new URLSearchParams()
-    if (params.searchTerm) queryParams.append('SearchTerm', params.searchTerm)
-    if (params.dumpTruckId) queryParams.append('DumpTruckId', params.dumpTruckId)
-    if (params.maintenanceTypeId) queryParams.append('MaintenanceTypeId', params.maintenanceTypeId)
-    if (params.pageNumber) queryParams.append('PageNumber', params.pageNumber)
-    if (params.pageSize) queryParams.append('PageSize', params.pageSize)
-    return apiRequest(`/MaintenanceRecord?${queryParams.toString()}`)
-  },
-  getById: (id) => apiRequest(`/MaintenanceRecord/${id}`),
-  create: (data) => apiRequest('/MaintenanceRecord', { method: 'POST', body: JSON.stringify(data) }),
-  update: (data) => apiRequest('/MaintenanceRecord', { method: 'PUT', body: JSON.stringify(data) }),
-  delete: (id) => apiRequest(`/MaintenanceRecord/${id}`, { method: 'DELETE' }),
+  ...crudApi('MaintenanceRecord'),
+  // body: { endDate, partsCost?, laborCost?, totalCost?, doneBy?, notes? }
+  complete: (id, data) => apiRequest(`/MaintenanceRecord/${id}/complete`, { method: 'POST', body: JSON.stringify(data) }),
+  // Preventive schedule: [{ truckNumber, maintenanceTypeName, status, statusLabel, dueDate, daysRemaining, tripsSince, tripsRemaining, ... }]
+  getPreventive: (onlyAlerts = false) => apiRequest(`/MaintenanceRecord/preventive?onlyAlerts=${onlyAlerts}`),
+}
+export const revenueRateApi = crudApi('RevenueRate')
+
+// Lookup API (dropdown lists, no paging)
+// type: sites | drivers | dump-trucks | expense-types | maintenance-types | shifts | shift-truck-entries
+// item: { id, name, isActive, info, parentId }
+export const lookupApi = {
+  get: (type) => apiRequest(`/Lookup/${type}`),
 }
 
-// RevenueRate API
-export const revenueRateApi = {
-  getAll: (params = {}) => {
-    const queryParams = new URLSearchParams()
-    if (params.searchTerm) queryParams.append('SearchTerm', params.searchTerm)
-    if (params.siteId) queryParams.append('SiteId', params.siteId)
-    if (params.pageNumber) queryParams.append('PageNumber', params.pageNumber)
-    if (params.pageSize) queryParams.append('PageSize', params.pageSize)
-    return apiRequest(`/RevenueRate?${queryParams.toString()}`)
-  },
-  getById: (id) => apiRequest(`/RevenueRate/${id}`),
-  create: (data) => apiRequest('/RevenueRate', { method: 'POST', body: JSON.stringify(data) }),
-  update: (data) => apiRequest('/RevenueRate', { method: 'PUT', body: JSON.stringify(data) }),
-  delete: (id) => apiRequest(`/RevenueRate/${id}`, { method: 'DELETE' }),
+// Daily shift (whole shift entry in one screen)
+export const dailyShiftApi = {
+  get: (date, siteId) => apiRequest(`/DailyShift?${toQuery({ date, siteId })}`),
+  save: (data) => apiRequest('/DailyShift', { method: 'POST', body: JSON.stringify(data) }),
+}
+
+// Reports: type = trucks | drivers | sites
+export const reportApi = {
+  get: (type, from, to) => apiRequest(`/Report/${type}?${toQuery({ from, to })}`),
+  // params: { from, to, dumpTruckId?, maintenanceTypeId? } → { byTruck, byType, byWorkshop }
+  getMaintenance: (params) => apiRequest(`/Report/maintenance?${toQuery(params)}`),
 }
 
 // Dashboard API
@@ -375,9 +180,18 @@ export const dashboardApi = {
 }
 
 // User API
+// User management (api/User): list/filter, create, edit + roles, reset password, activate/deactivate (no hard delete)
 export const userApi = {
+  getAll: (params = {}) => apiRequest(`/User?${toQuery(params)}`),
+  getById: (id) => apiRequest(`/User/${id}`),
+  getRoles: () => apiRequest('/User/roles'),
+  create: (data) => apiRequest('/User', { method: 'POST', body: JSON.stringify(data) }),
+  update: (data) => apiRequest('/User', { method: 'PUT', body: JSON.stringify(data) }),
+  // data: { newPassword, confirmNewPassword }
+  resetPassword: (id, data) => apiRequest(`/User/${id}/reset-password`, { method: 'POST', body: JSON.stringify(data) }),
+  activate: (id) => apiRequest(`/User/${id}/activate`, { method: 'POST' }),
+  deactivate: (id) => apiRequest(`/User/${id}/deactivate`, { method: 'POST' }),
   register: (data) => apiRequest('/Auth/register', { method: 'POST', body: JSON.stringify(data) }),
-  changeUsername: (data) => apiRequest('/Auth/change-username', { method: 'POST', body: JSON.stringify(data) }),
   changePassword: (data) => apiRequest('/Auth/change-password', { method: 'POST', body: JSON.stringify(data) }),
 }
 
@@ -389,7 +203,6 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ userNameOrEmail: email, password }),
     })
-    console.log('Login response:', response)
 
     // Handle response structure { data: { token, userName, ... } }
     const authData = response?.data || response
@@ -398,6 +211,7 @@ export const authApi = {
       setAuthToken(authData.token)
       // Store user info
       if (authData.userName) localStorage.setItem('username', authData.userName)
+      if (authData.userId) localStorage.setItem('userId', authData.userId)
       // Roles might be coming differently or decoded from token, skipping for now unless explicit
     }
     return response
@@ -405,6 +219,7 @@ export const authApi = {
   logout: () => {
     removeAuthToken()
     localStorage.removeItem('username')
+    localStorage.removeItem('userId')
     localStorage.removeItem('roles')
     globalThis.location.href = '/auth'
   },
@@ -412,6 +227,7 @@ export const authApi = {
   isAuthenticated: () => !!getAuthToken(),
   getCurrentUser: () => ({
     username: localStorage.getItem('username'),
+    userId: localStorage.getItem('userId'),
     roles: JSON.parse(localStorage.getItem('roles') || '[]')
   })
 }
@@ -427,6 +243,9 @@ export default {
   maintenanceTypeApi,
   maintenanceRecordApi,
   revenueRateApi,
+  lookupApi,
+  dailyShiftApi,
+  reportApi,
   dashboardApi,
   authApi,
   userApi,

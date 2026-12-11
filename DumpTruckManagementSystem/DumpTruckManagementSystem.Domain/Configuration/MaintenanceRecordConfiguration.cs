@@ -1,3 +1,4 @@
+using DumpTruckManagementSystem.Domain.Enums;
 using DumpTruckManagementSystem.Domain.Entities;
 using DumpTruckManagementSystem.Shared.Constants;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +38,19 @@ namespace DumpTruckManagementSystem.Domain.Configuration
 
             builder.Property(e => e.Notes)
                    .HasMaxLength(500);
+
+            // السجلات الموجودة قبل إضافة متابعة الحالة تُعتبر مكتملة (2)
+            builder.Property(e => e.Status)
+                   .IsRequired()
+                   .HasConversion<int>()
+                   .HasDefaultValue(MaintenanceStatus.Completed);
+
+            builder.Property(e => e.TruckStopped)
+                   .IsRequired()
+                   .HasDefaultValue(false);
+
+            // للبحث السريع عن الصيانات المفتوحة لكل قلاب
+            builder.HasIndex(x => new { x.DumpTruckId, x.Status });
 
             builder.HasOne(x => x.DumpTruck)
                    .WithMany(x => x.MaintenanceRecords)

@@ -1,3 +1,6 @@
+using DumpTruckManagementSystem.Domain.Enums;
+using DumpTruckManagementSystem.Shared.Exceptions;
+using DumpTruckManagementSystem.Application.Rules;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.MaintenanceRecordDtos;
 using DumpTruckManagementSystem.Persistence.Contexts;
@@ -30,12 +33,28 @@ namespace DumpTruckManagementSystem.Application.Features.MaintenanceRecordFeatur
                     .FirstOrDefaultAsync(x => x.Id == request.body.Id && !x.IsDeleted, cancellationToken);
 
                 if (entity == null)
-                    return new Response<MaintenanceRecordDto>
-                    {
-                        Succeeded = false,
-                        Message = "MaintenanceRecord not found",
-                        HttpStatusCode = HttpStatusCode.NotFound
-                    };
+                    throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
+
+                await BusinessRules.ValidateMaintenanceRecordAsync(_context, request.body.MaintenanceDate, request.body.DumpTruckId, request.body.MaintenanceTypeId, request.body.PartsCost, request.body.LaborCost, entity.MaintenanceTypeId, cancellationToken);
+
+                var today = MaintenanceWorkflow.Today();
+                if (request.body.MaintenanceDate > today)
+                    throw new BusinessRuleException("تاريخ بداية الصيانة لا يمكن أن يكون في المستقبل");
+
+                if (entity.Status == MaintenanceStatus.Open)
+                {
+                    if (request.body.EndDate != null)
+                        throw new BusinessRuleException("الصيانة مفتوحة: استخدم «إنهاء الصيانة» لتحديد تاريخ الانتهاء");
+                    if (entity.TruckStopped && request.body.DumpTruckId != entity.DumpTruckId)
+                        throw new BusinessRuleException("لا يمكن تغيير القلاب لصيانة مفتوحة أوقفت القلاب، أنهِ الصيانة أو احذفها");
+                }
+                else
+                {
+                    // مكتملة: تاريخ الانتهاء يبقى كما هو إذا لم يُرسل
+                    var end = request.body.EndDate ?? entity.EndDate;
+                    if (end != null) MaintenanceWorkflow.ValidateEndDate(request.body.MaintenanceDate, end.Value, today);
+                    entity.EndDate = end;
+                }
 
                 entity.MaintenanceDate = request.body.MaintenanceDate;
                 entity.DumpTruckId = request.body.DumpTruckId;

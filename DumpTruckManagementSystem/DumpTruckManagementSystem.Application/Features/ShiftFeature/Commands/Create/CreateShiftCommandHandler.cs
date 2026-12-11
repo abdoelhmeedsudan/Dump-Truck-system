@@ -1,3 +1,4 @@
+using DumpTruckManagementSystem.Application.Rules;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.ShiftDtos;
 using DumpTruckManagementSystem.Domain.Entities;
@@ -26,6 +27,8 @@ namespace DumpTruckManagementSystem.Application.Features.ShiftFeature.Commands.C
         {
             try
             {
+                await BusinessRules.ValidateShiftAsync(_context, request.body.ShiftDate, request.body.SiteId, null, cancellationToken);
+
                 var entity = _mapper.Map<Shift>(request.body);
                 entity.CreatedBy = request.userId.ToString();
                 _context.Shifts.Add(entity);

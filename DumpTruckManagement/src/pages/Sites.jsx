@@ -2,15 +2,19 @@ import React, { useState, useEffect } from 'react'
 import { Formik, Form } from 'formik'
 import * as Yup from 'yup'
 import FormField from '../components/FormField'
+import { FormSection, FormError, FormActions, FocusFirstError } from '../components/FormLayout'
+import { requiredText, optionalText, toText } from '../utils/validation'
 import Modal from '../components/Modal'
+import { notify } from '../components/notify'
 import Pagination from '../components/Pagination'
 import { siteApi, extractPaginatedData, extractObjectFromResponse } from '../services/apiService'
 import '../pages/styles.css'
 
+// Limits follow the database: Name 50, Code 10, Notes 100
 const validationSchema = Yup.object({
-  name: Yup.string().required('مطلوب'),
-  code: Yup.string().required('مطلوب'),
-  notes: Yup.string()
+  name: requiredText(50),
+  code: requiredText(10),
+  notes: optionalText(100)
 })
 
 export default function Sites() {
@@ -54,20 +58,23 @@ export default function Sites() {
     }
   }
 
-  async function handleSubmit(values, { resetForm, setSubmitting }) {
+  async function handleSubmit(values, { resetForm, setSubmitting, setStatus }) {
     try {
-      setError(null)
+      setStatus(null)
+      // Code/Notes are NOT NULL columns: send '' rather than null
+      const data = { name: toText(values.name), code: toText(values.code), notes: toText(values.notes) }
       if (editingItem) {
-        await siteApi.update({ ...values, id: editingItem.id })
+        await siteApi.update({ ...data, id: editingItem.id })
       } else {
-        await siteApi.create(values)
+        await siteApi.create(data)
       }
       await loadData()
+      notify('تم الحفظ بنجاح')
       resetForm()
       setIsModalOpen(false)
       setEditingItem(null)
     } catch (err) {
-      setError(err.message || 'حدث خطأ أثناء الحفظ')
+      setStatus(err.message || 'حدث خطأ أثناء الحفظ')
       setSubmitting(false)
     }
   }
@@ -98,6 +105,7 @@ export default function Sites() {
         setError(null)
         await siteApi.delete(id)
         await loadData()
+        notify('تم الحذف بنجاح')
       } catch (err) {
         setError(err.message || 'حدث خطأ أثناء الحذف')
       }
@@ -195,6 +203,7 @@ export default function Sites() {
         isOpen={isModalOpen}
         onClose={handleClose}
         title={editingItem ? 'تعديل موقع' : 'إضافة موقع جديد'}
+        size="sm"
       >
         <Formik
           initialValues={editingItem || initialValues}
@@ -202,25 +211,16 @@ export default function Sites() {
           onSubmit={handleSubmit}
           enableReinitialize
         >
-          {({ isSubmitting }) => (
-            <Form>
-              <div className="form-grid">
-                <FormField name="name" label="الاسم / Name" />
-                <FormField name="code" label="الكود / Code" />
-              </div>
-
-              <div className="form-grid" style={{ gridTemplateColumns: '1fr', marginTop: '1rem' }}>
-                <FormField name="notes" type="textarea" label="ملاحظات / Notes" rows="3" />
-              </div>
-
-              <div className="actions">
-                <button type="button" onClick={handleClose} className="secondary">
-                  إلغاء
-                </button>
-                <button type="submit" disabled={isSubmitting} className="primary">
-                  {editingItem ? 'حفظ التعديلات' : 'إضافة موقع'}
-                </button>
-              </div>
+          {() => (
+            <Form noValidate>
+              <FormError />
+              <FocusFirstError />
+              <FormSection title="بيانات الموقع">
+                <FormField name="name" label="اسم الموقع" required maxLength={50} autoFocus placeholder="مثال: محجر الشرق" />
+                <FormField name="code" label="كود الموقع" required maxLength={10} dir="ltr" placeholder="M1" hint="رمز قصير فريد للموقع" />
+                <FormField name="notes" label="ملاحظات" maxLength={100} full />
+              </FormSection>
+              <FormActions onCancel={handleClose} submitLabel={editingItem ? 'حفظ التعديلات' : 'إضافة الموقع'} />
             </Form>
           )}
         </Formik>

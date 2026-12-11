@@ -1,3 +1,4 @@
+using DumpTruckManagementSystem.Application.Rules;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.RevenueRateDtos;
 using DumpTruckManagementSystem.Domain.Entities;
@@ -26,6 +27,8 @@ namespace DumpTruckManagementSystem.Application.Features.RevenueRateFeature.Comm
         {
             try
             {
+                await BusinessRules.ValidateRevenueRateAsync(_context, request.body.SiteId, request.body.EffectiveFrom, request.body.RatePerTrip, request.body.CurrencyCode, request.body.ExchangeRateToSar, null, cancellationToken);
+
                 var entity = _mapper.Map<RevenueRate>(request.body);
                 entity.CreatedBy = request.userId.ToString();
                 _context.RevenueRates.Add(entity);

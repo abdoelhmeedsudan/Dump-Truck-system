@@ -1,190 +1,188 @@
-import React, { useState, useEffect } from 'react'
-import { NavLink, Outlet, Navigate } from 'react-router-dom'
+import React, { useState } from 'react'
+import { NavLink, Outlet, Navigate, useLocation } from 'react-router-dom'
 import {
-  LayoutDashboard, Truck, Users, MapPin, Calendar,
+  LayoutDashboard, Truck, IdCard, MapPin, Calendar,
   ClipboardList, Tag, Receipt, Wrench, FileText,
-  DollarSign, LogOut, ChevronDown, User, Lock, ShieldCheck
+  BadgeDollarSign, LogOut, ChevronUp, Lock,
+  CalendarPlus, ChartColumn, UsersRound, Menu, X, Plus
 } from 'lucide-react'
 import { authApi } from '../services/apiService'
+import { ToastHost } from '../components/Toast'
 import './layouts.css'
 
+// Navigation groups (design: "Navigation Groups")
+const NAV_GROUPS = [
+  {
+    label: 'الرئيسية',
+    items: [
+      { to: '/dashboard', label: 'لوحة التحكم', icon: LayoutDashboard, subtitle: 'ملخص الأداء التشغيلي والمالي للأسطول' },
+      { to: '/daily-shift', label: 'إدخال وردية يومية', icon: CalendarPlus, subtitle: 'تسجيل نقلات ومصاريف القلابات للوردية' },
+      { to: '/reports', label: 'التقارير', icon: ChartColumn, subtitle: 'تقارير الأداء حسب القلاب والسائق والموقع والصيانة' },
+    ],
+  },
+  {
+    label: 'البيانات الأساسية',
+    items: [
+      { to: '/dump-trucks', label: 'القلابات', icon: Truck, subtitle: 'إدارة أسطول القلابات وحالتها' },
+      { to: '/drivers', label: 'السائقين', icon: IdCard, subtitle: 'بيانات السائقين وحالتهم' },
+      { to: '/sites', label: 'المواقع', icon: MapPin, subtitle: 'مواقع العمل والمشاريع' },
+      { to: '/revenue-rates', label: 'أسعار النقلات', icon: BadgeDollarSign, subtitle: 'أسعار النقلة لكل موقع حسب تاريخ السريان' },
+    ],
+  },
+  {
+    label: 'العمليات والصيانة',
+    items: [
+      { to: '/shifts', label: 'الورديات', icon: Calendar, subtitle: 'الورديات اليومية لكل موقع' },
+      { to: '/shift-truck-entries', label: 'سجلات التشغيل', icon: ClipboardList, subtitle: 'نقلات القلابات في كل وردية' },
+      { to: '/shift-expenses', label: 'المصاريف', icon: Receipt, subtitle: 'مصاريف الورديات' },
+      { to: '/maintenance-records', label: 'سجلات الصيانة', icon: Wrench, subtitle: 'الصيانة المفتوحة والمكتملة والصيانة الدورية' },
+    ],
+  },
+  {
+    label: 'الإعدادات',
+    items: [
+      { to: '/expense-types', label: 'أنواع المصاريف', icon: Tag, subtitle: 'تصنيفات المصاريف' },
+      { to: '/maintenance-types', label: 'أنواع الصيانة', icon: FileText, subtitle: 'أنواع الصيانة وجداولها الدورية' },
+      { to: '/users', label: 'المستخدمون', icon: UsersRound, subtitle: 'الحسابات والأدوار وكلمات المرور' },
+    ],
+  },
+]
+
+const EXTRA_TITLES = {
+  '/profile/change-password': { label: 'تغيير كلمة المرور', subtitle: 'إعدادات الحساب' },
+}
+
+function findPage(pathname) {
+  const path = pathname === '/' ? '/dashboard' : pathname
+  for (const group of NAV_GROUPS) {
+    const item = group.items.find(i => path.startsWith(i.to))
+    if (item) return item
+  }
+  return EXTRA_TITLES[path] || { label: 'نظام إدارة القلابات', subtitle: '' }
+}
+
+const todayLabel = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
+  weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+}).format(new Date())
+
 export default function MainLayout() {
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false)
-  const [currentUser, setCurrentUser] = useState({ username: 'المستخدم', roles: [] })
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  const location = useLocation()
 
   // Check authentication
   const isAuthenticated = authApi.isAuthenticated()
+  const currentUser = (isAuthenticated && authApi.getCurrentUser()) || { username: 'المستخدم', roles: [] }
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      setCurrentUser(authApi.getCurrentUser() || { username: 'المستخدم', roles: [] })
-    }
-  }, [isAuthenticated])
+  // Close the mobile drawer and the user menu after choosing a page
+  const closeMenus = () => {
+    setIsSidebarOpen(false)
+    setIsUserMenuOpen(false)
+  }
 
   if (!isAuthenticated) {
     return <Navigate to="/auth" replace />
   }
 
-  const linkClass = ({ isActive }) => (isActive ? 'active' : '')
+  const page = findPage(location.pathname)
+  const username = currentUser.username || 'المستخدم'
+  const initials = username.trim().slice(0, 2)
+
+  const linkClass = ({ isActive }) => `nav-link${isActive ? ' active' : ''}`
 
   return (
     <div className="app-shell">
-      <header className="main-header">
-        <div className="header-left">
-          <div className="logo-circle">
-            <span className="logo-text">DT</span>
-          </div>
-          <div>
-            <h1 className="header-title">نظام إدارة القلابات</h1>
-            <p className="header-subtitle">إدارة العمليات والأسطول</p>
-          </div>
-        </div>
+      {isSidebarOpen && <div className="sidebar-backdrop" onClick={() => setIsSidebarOpen(false)} />}
 
-        <div className="header-right">
-          <div className="user-dropdown">
-            <button
-              className="user-dropdown-trigger"
-              onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            >
-              <div className="text-left hidden md:block">
-                <div className="welcome-text">{currentUser.username || 'المستخدم'}</div>
-                <div className="text-xs text-slate-500 flex items-center justify-end gap-1">
-                  <span>مدير النظام</span>
-                  <ShieldCheck size={12} className="text-primary" />
-                </div>
-              </div>
-              <div className="relative">
-                <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 border border-slate-200">
-                  <User size={20} />
-                </div>
-                <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white" style={{ backgroundColor: '#10b981' }}></div>
-              </div>
-              <ChevronDown size={16} className={`text-slate-400 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
+      <aside className={`sidebar${isSidebarOpen ? ' open' : ''}`}>
+        <div className="sidebar-top">
+          <div className="brand">
+            <div className="brand-logo"><Truck size={22} /></div>
+            <div className="brand-text">
+              <span className="brand-title">إدارة القلابات</span>
+              <span className="brand-sub">DumpTruck OPS</span>
+            </div>
+            <button type="button" className="icon-btn sidebar-close" aria-label="إغلاق القائمة" onClick={() => setIsSidebarOpen(false)}>
+              <X size={20} />
             </button>
-
-            {isDropdownOpen && (
-              <div className="dropdown-menu">
-                <div className="p-4 border-b border-slate-100 md:hidden">
-                  <div className="font-semibold text-slate-900">{currentUser.username || 'المستخدم'}</div>
-                  <div className="text-xs text-slate-500">مدير النظام</div>
-                </div>
-                <NavLink to="/profile/change-username" className="dropdown-item" onClick={() => setIsDropdownOpen(false)}>
-                  <User size={18} />
-                  <span>تغيير اسم المستخدم</span>
-                </NavLink>
-                <button className="dropdown-item">
-                  <Lock size={18} />
-                  <span>تغيير كلمة المرور</span>
-                </button>
-                <div className="dropdown-divider"></div>
-                <button className="dropdown-item text-red" onClick={() => {
-                  import('../services/apiService').then(module => module.authApi.logout())
-                }}>
-                  <LogOut size={18} />
-                  <span>تسجيل الخروج</span>
-                </button>
-              </div>
-            )}
           </div>
-        </div>
-      </header>
 
-      <div className="content-wrapper">
-        <aside className="sidebar">
-          <nav>
-            <ul>
-              <li>
-                <NavLink className={linkClass} to="/dashboard">
-                  <LayoutDashboard size={18} className="ml-3" />
-                  <span>لوحة التحكم</span>
-                </NavLink>
-              </li>
-              <li className="my-2 border-t border-slate-100"></li>
-              <li>
-                <NavLink className={linkClass} to="/dump-trucks">
-                  <Truck size={18} className="ml-3" />
-                  <span>القلابات</span>
-                </NavLink>
-              </li>
-              <li>
-                <NavLink className={linkClass} to="/drivers">
-                  <Users size={18} className="ml-3" />
-                  <span>السائقين</span>
-                </NavLink>
-              </li>
-              <li>
-                <NavLink className={linkClass} to="/sites">
-                  <MapPin size={18} className="ml-3" />
-                  <span>المواقع</span>
-                </NavLink>
-              </li>
-              <li>
-                <NavLink className={linkClass} to="/shifts">
-                  <Calendar size={18} className="ml-3" />
-                  <span>الورديات</span>
-                </NavLink>
-              </li>
-              <li>
-                <NavLink className={linkClass} to="/shift-truck-entries">
-                  <ClipboardList size={18} className="ml-3" />
-                  <span>سجلات التشغيل</span>
-                </NavLink>
-              </li>
-              <li className="my-2 border-t border-slate-100"></li>
-              <li>
-                <NavLink className={linkClass} to="/expense-types">
-                  <Tag size={18} className="ml-3" />
-                  <span>أنواع المصاريف</span>
-                </NavLink>
-              </li>
-              <li>
-                <NavLink className={linkClass} to="/shift-expenses">
-                  <Receipt size={18} className="ml-3" />
-                  <span>المصاريف</span>
-                </NavLink>
-              </li>
-              <li>
-                <NavLink className={linkClass} to="/maintenance-types">
-                  <Wrench size={18} className="ml-3" />
-                  <span>أنواع الصيانة</span>
-                </NavLink>
-              </li>
-              <li>
-                <NavLink className={linkClass} to="/maintenance-records">
-                  <FileText size={18} className="ml-3" />
-                  <span>سجلات الصيانة</span>
-                </NavLink>
-              </li>
-              <li>
-                <NavLink className={linkClass} to="/revenue-rates">
-                  <DollarSign size={18} className="ml-3" />
-                  <span>أسعار النقلات</span>
-                </NavLink>
-              </li>
-              <li className="my-2 border-t border-slate-100"></li>
-              <li>
-                <div className="px-4 py-2 text-xs font-semibold text-slate-400">الإدارة</div>
-              </li>
-              <li>
-                <NavLink className={linkClass} to="/users/add">
-                  <User size={18} className="ml-3" />
-                  <span>إضافة مستخدم</span>
-                </NavLink>
-              </li>
-            </ul>
+          <nav aria-label="القائمة الرئيسية" className="nav-groups">
+            {NAV_GROUPS.map(group => (
+              <div key={group.label} className="nav-group">
+                <span className="nav-group-label">{group.label}</span>
+                {group.items.map(item => (
+                  <NavLink key={item.to} to={item.to} className={linkClass} onClick={closeMenus}>
+                    <item.icon size={19} />
+                    <span>{item.label}</span>
+                  </NavLink>
+                ))}
+              </div>
+            ))}
           </nav>
-        </aside>
-
-        <div className="main-layout">
-          <main className="main-content">
-            <Outlet />
-          </main>
-
-          <footer className="main-footer">
-            © {new Date().getFullYear()} نظام إدارة القلابات - جميع الحقوق محفوظة
-          </footer>
         </div>
+
+        <div className="sidebar-user">
+          {isUserMenuOpen && (
+            <div className="user-menu">
+              <NavLink to="/profile/change-password" className="user-menu-item" onClick={closeMenus}>
+                <Lock size={17} />
+                <span>تغيير كلمة المرور</span>
+              </NavLink>
+            </div>
+          )}
+          <button type="button" className="user-trigger" onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}>
+            <span className="user-avatar">{initials}</span>
+            <span className="user-info">
+              <span className="user-name">{username}</span>
+              <span className="user-role">مدير النظام</span>
+            </span>
+            <ChevronUp size={16} className={`user-chevron${isUserMenuOpen ? '' : ' closed'}`} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn logout-btn"
+            aria-label="تسجيل الخروج"
+            title="تسجيل الخروج"
+            onClick={() => authApi.logout()}
+          >
+            <LogOut size={18} />
+          </button>
+        </div>
+      </aside>
+
+      <div className="workspace">
+        <header className="topbar">
+          <div className="topbar-title">
+            <button type="button" className="icon-btn menu-btn" aria-label="فتح القائمة" onClick={() => setIsSidebarOpen(true)}>
+              <Menu size={20} />
+            </button>
+            <div>
+              <h1 className="page-title">{page.label}</h1>
+              <p className="page-subtitle">{page.subtitle ? `${page.subtitle} — ` : ''}{todayLabel}</p>
+            </div>
+          </div>
+          <div className="topbar-actions">
+            <NavLink to="/maintenance-records" className="btn btn-outline">
+              <Wrench size={17} className="text-accent" />
+              <span>تسجيل صيانة</span>
+            </NavLink>
+            <NavLink to="/daily-shift" className="btn btn-primary">
+              <Plus size={17} />
+              <span>إدخال وردية</span>
+            </NavLink>
+          </div>
+        </header>
+
+        <main className="main-content">
+          <Outlet />
+        </main>
+
+        <footer className="main-footer">
+          © {new Date().getFullYear()} نظام إدارة القلابات
+        </footer>
       </div>
+      <ToastHost />
     </div>
   )
 }

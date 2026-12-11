@@ -181,6 +181,21 @@ namespace DumpTruckManagementSystem.Domain.Entities
         public string? Notes { get; set; }
 
         // -------------------------
+        // الصيانة الدورية (الوقائية) - اختيارية
+        // إذا لم يُحدَّد أي منهما فلا تصدر تنبيهات لهذا النوع.
+        // -------------------------
+
+        /// <summary>
+        /// الفترة بالأيام بين صيانتين (مثال: تغيير زيت كل 30 يوم).
+        /// </summary>
+        public int? IntervalDays { get; set; }
+
+        /// <summary>
+        /// الفترة بعدد النقلات بين صيانتين (مثال: كل 300 نقلة) - تُحسب من سجلات الورديات الفعلية.
+        /// </summary>
+        public int? IntervalTrips { get; set; }
+
+        // -------------------------
         // العلاقات (Navigation)
         // -------------------------
 
@@ -250,6 +265,27 @@ namespace DumpTruckManagementSystem.Domain.Entities
         /// ملاحظات إضافية (اختياري).
         /// </summary>
         public string? Notes { get; set; }
+
+        // -------------------------
+        // متابعة حالة الصيانة
+        // ملاحظة: MaintenanceDate يمثل تاريخ بداية الصيانة.
+        // -------------------------
+
+        /// <summary>
+        /// حالة الصيانة (مفتوحة / مكتملة). السجلات القديمة تعتبر مكتملة.
+        /// </summary>
+        public MaintenanceStatus Status { get; set; } = MaintenanceStatus.Completed;
+
+        /// <summary>
+        /// تاريخ انتهاء الصيانة (null طالما الصيانة مفتوحة، أو لسجلات قديمة غير معروف تاريخ انتهائها).
+        /// </summary>
+        public DateOnly? EndDate { get; set; }
+
+        /// <summary>
+        /// هل القلاب متوقف عن العمل بسبب هذه الصيانة.
+        /// عند فتح صيانة بهذا الخيار تتحول حالة القلاب إلى "تحت الصيانة"، وتُحسب أيام التوقف.
+        /// </summary>
+        public bool TruckStopped { get; set; }
     }
 
     // =============================================================================================

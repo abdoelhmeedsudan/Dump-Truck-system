@@ -1,3 +1,4 @@
+using DumpTruckManagementSystem.Shared.Exceptions;
 using AutoMapper;
 using DumpTruckManagementSystem.Application.Dtos.MaintenanceTypeDtos;
 using DumpTruckManagementSystem.Application.Features.MaintenanceTypeFeature.Queries.Query;
@@ -28,12 +29,7 @@ namespace DumpTruckManagementSystem.Application.Features.MaintenanceTypeFeature.
 
             if (maintenanceType == null)
             {
-                return new Response<MaintenanceTypeDto>
-                {
-                    Succeeded = false,
-                    Message = "MaintenanceType not found",
-                    HttpStatusCode = System.Net.HttpStatusCode.NotFound
-                };
+                throw new NotFoundException("السجل المطلوب غير موجود أو تم حذفه");
             }
 
             var mappedResult = _mapper.Map<MaintenanceTypeDto>(maintenanceType);

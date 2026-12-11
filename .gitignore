@@ -3,3 +3,6 @@
 ################################################################################
 
 /DumpTruckManagementSystem/.vs/DumpTruckManagementSystem/FileContentIndex
+
+# Serilog log files
+**/logs/
