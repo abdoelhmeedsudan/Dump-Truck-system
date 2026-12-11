@@ -1,0 +1,840 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تقارير الأداء اليومية — نظام إدارة القلابات</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#D97706',
+        'accent-container': '#FEF3C7',
+        'on-accent-container': '#78350F',
+        'success': '#15803D',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#003441',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F4C5C',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#4E6168',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CFE3EB',
+        'light-on-secondary-container': '#21333A',
+        'light-tertiary': '#482700',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#623D13',
+        'light-on-tertiary-container': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F9F9FA',
+        'light-on-background': '#191C1D',
+        'light-surface': '#F9F9FA',
+        'light-surface-dim': '#D9DADB',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F4F5',
+        'light-surface-container': '#EDEEEF',
+        'light-surface-container-high': '#E7E8E9',
+        'light-surface-container-highest': '#E1E2E4',
+        'light-on-surface': '#191C1D',
+        'light-surface-variant': '#DCE4E7',
+        'light-on-surface-variant': '#40484B',
+        'light-outline': '#70787C',
+        'light-outline-variant': '#DCE4E7',
+        'light-inverse-surface': '#2E3132',
+        'light-inverse-on-surface': '#F0F1F2',
+        'light-inverse-primary': '#9ACEE1',
+        'dark-primary': '#9ACEE1',
+        'dark-on-primary': '#003542',
+        'dark-primary-container': '#0F4C5C',
+        'dark-on-primary-container': '#DCF5FF',
+        'dark-secondary': '#B6CAD2',
+        'dark-on-secondary': '#21333A',
+        'dark-secondary-container': '#394C53',
+        'dark-on-secondary-container': '#E0F4FD',
+        'dark-tertiary': '#F3BC87',
+        'dark-on-tertiary': '#492901',
+        'dark-tertiary-container': '#623D13',
+        'dark-on-tertiary-container': '#FFEEE0',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111415',
+        'dark-on-background': '#E1E2E4',
+        'dark-surface': '#111415',
+        'dark-surface-dim': '#111415',
+        'dark-surface-bright': '#37393B',
+        'dark-surface-container-lowest': '#0C0F10',
+        'dark-surface-container-low': '#191C1D',
+        'dark-surface-container': '#1D2021',
+        'dark-surface-container-high': '#282A2B',
+        'dark-surface-container-highest': '#333536',
+        'dark-on-surface': '#E1E2E4',
+        'dark-surface-variant': '#40484B',
+        'dark-on-surface-variant': '#C0C8CB',
+        'dark-outline': '#8A9295',
+        'dark-outline-variant': '#40484B',
+        'dark-inverse-surface': '#E1E2E4',
+        'dark-inverse-on-surface': '#2E3132',
+        'dark-inverse-primary': '#306576',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Cairo"', 'sans-serif'],
+        'headline': ['"Cairo"', 'sans-serif'],
+        'title': ['"Cairo"', 'sans-serif'],
+        'body': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'label': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'mono': ['"IBM Plex Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700&amp;family=IBM+Plex+Mono:wght@500&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+
+  <div class="min-h-[1024px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-light-on-surface/40 z-30 lg:hidden hidden" onclick="toggleSidebar()"></div>
+
+    <!-- Persistent Right-Hand RTL Sidebar (Shell Parity) -->
+    <aside id="app-sidebar" class="fixed lg:static inset-y-0 right-0 z-40 w-64 min-h-[1024px] bg-light-surface-container-lowest border-l border-light-outline-variant flex flex-col justify-between shrink-0 translate-x-full lg:translate-x-0 transition-transform duration-surface-enter ease-surface-enter" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="p-5 flex flex-col gap-6">
+        <!-- Brand Header -->
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[22px]">local_shipping</span>
+            </div>
+            <div class="flex flex-col">
+              <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface leading-tight">إدارة القلابات</span>
+              <span data-design-text-token="label-sm" class="font-mono text-label-sm text-light-on-surface-variant">DumpTruck OPS</span>
+            </div>
+          </div>
+          <button type="button" onclick="toggleSidebar()" aria-label="إغلاق القائمة" class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-[20px]">close</span>
+          </button>
+        </div>
+
+        <!-- Navigation Groups (Section 11.6) -->
+        <nav aria-label="القائمة الرئيسية" class="flex flex-col gap-5">
+          <div class="flex flex-col gap-1">
+            <span data-design-text-token="label-sm" class="px-3 text-label-sm font-label text-light-on-surface-variant">الرئيسية</span>
+            <a href="#dashboard" class="flex items-center justify-between gap-3 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-[20px]">dashboard</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md">لوحة التحكم</span>
+              </span>
+            </a>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <span data-design-text-token="label-sm" class="px-3 text-label-sm font-label text-light-on-surface-variant">البيانات الأساسية</span>
+            <a href="#dump-trucks" class="flex items-center justify-between gap-3 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-[20px]">rv_hookup</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md">القلابات</span>
+              </span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">24</span>
+            </a>
+            <a href="#drivers" class="flex items-center justify-between gap-3 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-[20px]">badge</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md">السائقين</span>
+              </span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">21</span>
+            </a>
+            <a href="#sites" class="flex items-center justify-between gap-3 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-[20px]">location_on</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md">المواقع</span>
+              </span>
+            </a>
+            <a href="#revenue-rates" class="flex items-center justify-between gap-3 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-[20px]">price_change</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md">أسعار النقلات</span>
+              </span>
+            </a>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <span data-design-text-token="label-sm" class="px-3 text-label-sm font-label text-light-on-surface-variant">العمليات والصيانة</span>
+            <a href="#shifts" class="flex items-center justify-between gap-3 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-[20px]">calendar_today</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md">الورديات</span>
+              </span>
+            </a>
+            <a href="#shift-truck-entries" class="flex items-center justify-between gap-3 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-[20px]">assignment</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md">سجلات التشغيل</span>
+              </span>
+            </a>
+            <a href="#shift-expenses" class="flex items-center justify-between gap-3 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-[20px]">receipt_long</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md">مصاريف الوردية</span>
+              </span>
+            </a>
+            <a href="#maintenance-records" class="flex items-center justify-between gap-3 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-[20px]">build</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md">سجلات الصيانة</span>
+              </span>
+              <!-- COMPONENT: badge-numeric -->
+              <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center min-w-6 h-6 px-1.5 rounded-full bg-warning-container text-on-warning-container tabular-nums">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">4</span>
+              </span>
+            </a>
+            <a href="#daily-reports" class="flex items-center justify-between gap-3 px-3 py-2.5 rounded bg-light-primary text-light-on-primary">
+              <span class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-[20px]">assessment</span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">تقارير الأداء اليومية</span>
+              </span>
+            </a>
+          </div>
+        </nav>
+      </div>
+
+      <!-- User Footer -->
+      <div class="p-4 border-t border-light-outline-variant flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-full bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center font-headline text-label-lg shrink-0">
+            <span data-design-text-token="label-lg">أم</span>
+          </div>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">أحمد المنصور</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">مشرف الورديات</span>
+          </div>
+        </div>
+        <button type="button" aria-label="تسجيل الخروج" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-error transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]">logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Header (Shell Parity) -->
+      <header class="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-light-outline-variant px-6 py-4">
+        <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <button type="button" onclick="toggleSidebar()" aria-label="فتح القائمة" class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low">
+              <span class="material-symbols-outlined text-[20px]">menu</span>
+            </button>
+            <div class="flex flex-col">
+              <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface">تقارير الأداء اليومية</h1>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">متابعة تفصيلية للورديات، النقلات، الإيرادات والمصاريف اليومية</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <!-- Site Filter -->
+            <div class="relative">
+              <select id="header-site-filter" onchange="filterDailyReport()" aria-label="تصفية حسب الموقع" class="rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface text-body-md font-body pr-3 pl-8 py-2 focus:border-light-primary focus:ring-light-primary">
+                <option value="all">جميع المواقع (4)</option>
+                <option value="طريق الرياض الشمالي">طريق الرياض الشمالي</option>
+                <option value="محجر جدة الشرقي">محجر جدة الشرقي</option>
+                <option value="مشروع الدمام اللوجستي">مشروع الدمام اللوجستي</option>
+                <option value="توسعة نيوم الإنشائية">توسعة نيوم الإنشائية</option>
+              </select>
+            </div>
+
+            <!-- COMPONENT: button-secondary -->
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" onclick="openQuickModal(&#39;maintenance&#39;)" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px] text-warning" aria-hidden="true">build</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">تسجيل صيانة</span>
+            </button>
+
+            <!-- COMPONENT: button-with-icon -->
+            <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" onclick="openQuickModal(&#39;shift&#39;)" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">بدء وردية جديدة</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Daily Reports Content -->
+      <main class="flex-1 p-6 max-w-[1440px] w-full mx-auto flex flex-col gap-6">
+
+        <!-- Report Controls Bar (Date, Shift Type, Search) -->
+        <section aria-label="خيارات التقرير اليومي" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-sm p-4 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-2">
+              <label for="report-date" data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">تاريخ التقرير:</label>
+              <input id="report-date" type="date" value="2026-12-11" class="rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface text-body-md font-mono px-3 py-1.5 focus:border-light-primary focus:ring-light-primary">
+            </div>
+
+            <div class="inline-flex p-1 rounded-md bg-light-surface-container-low border border-light-outline-variant" role="tablist" aria-label="فترة الوردية">
+              <button type="button" onclick="setShiftPeriod(&#39;all&#39;, this)" class="shift-period-btn px-3 py-1 rounded bg-light-surface-container-lowest text-light-on-surface shadow-sm text-label-md font-label">كل الورديات</button>
+              <button type="button" onclick="setShiftPeriod(&#39;صباحية&#39;, this)" class="shift-period-btn px-3 py-1 rounded text-light-on-surface-variant hover:text-light-on-surface text-label-md font-label">صباحية</button>
+              <button type="button" onclick="setShiftPeriod(&#39;مسائية&#39;, this)" class="shift-period-btn px-3 py-1 rounded text-light-on-surface-variant hover:text-light-on-surface text-label-md font-label">مسائية</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 flex-1 sm:flex-initial justify-end">
+            <div class="relative w-full sm:w-64">
+              <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+              <input id="report-search" type="search" oninput="filterDailyReport()" placeholder="بحث برقم القلاب أو السائق..." class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface text-body-md font-body pr-9 pl-3 py-1.5 focus:border-light-primary focus:ring-light-primary">
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 1: Daily Performance Summary KPIs (4 Hero Cards) -->
+        <section aria-label="ملخص الأداء اليومي" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 items-stretch">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-5 shadow-sm flex flex-col justify-between gap-4">
+            <header class="flex items-center justify-between gap-3">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">إجمالي نقلات اليوم</span>
+              <span class="w-10 h-10 rounded-md bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]">route</span>
+              </span>
+            </header>
+            <div class="flex items-end justify-between gap-2">
+              <p id="daily-trips" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface tabular-nums whitespace-nowrap">184 <span class="text-body-sm font-body text-light-on-surface-variant">نقلة</span></p>
+              <span data-design-text-token="label-sm" class="inline-flex items-center px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm tabular-nums whitespace-nowrap">+6.4% عن أمس</span>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-5 shadow-sm flex flex-col justify-between gap-4">
+            <header class="flex items-center justify-between gap-3">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">إيرادات اليوم المقدرة</span>
+              <span class="w-10 h-10 rounded-md bg-light-surface-container-low text-light-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]">payments</span>
+              </span>
+            </header>
+            <div class="flex items-end justify-between gap-2">
+              <p id="daily-revenue" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface tabular-nums whitespace-nowrap">71,400 <span class="text-body-sm font-body text-light-on-surface-variant">ر.س</span></p>
+              <span data-design-text-token="label-sm" class="inline-flex items-center px-2 py-0.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm tabular-nums whitespace-nowrap">18 قلاب نشط</span>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-5 shadow-sm flex flex-col justify-between gap-4">
+            <header class="flex items-center justify-between gap-3">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">مصاريف التشغيل اليومية</span>
+              <span class="w-10 h-10 rounded-md bg-accent-container text-on-accent-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]">local_gas_station</span>
+              </span>
+            </header>
+            <div class="flex items-end justify-between gap-2">
+              <p id="daily-expenses" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface tabular-nums whitespace-nowrap">14,850 <span class="text-body-sm font-body text-light-on-surface-variant">ر.س</span></p>
+              <span data-design-text-token="label-sm" class="inline-flex items-center px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm tabular-nums whitespace-nowrap">20.8% من الإيراد</span>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-5 shadow-sm flex flex-col justify-between gap-4">
+            <header class="flex items-center justify-between gap-3">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">صافي التشغيل اليومي</span>
+              <span class="w-10 h-10 rounded-md bg-success-container text-on-success-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]">trending_up</span>
+              </span>
+            </header>
+            <div class="flex items-end justify-between gap-2">
+              <p id="daily-net" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface tabular-nums whitespace-nowrap">56,550 <span class="text-body-sm font-body text-light-on-surface-variant">ر.س</span></p>
+              <span data-design-text-token="label-sm" class="inline-flex items-center px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm tabular-nums whitespace-nowrap">هامش 79.2%</span>
+            </div>
+          </article>
+        </section>
+
+        <!-- Section 2: Detailed Daily Shift Entries Table (ShiftTruckEntry + ShiftExpense + Revenue) -->
+        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-sm p-6 flex flex-col gap-4">
+          <header class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">سجل الأداء التفصيلي للقلابات (ShiftTruckEntries)</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">حساب الإيرادات من عدد النقلات × سعر النقلة لكل موقع مع خصم مصاريف الوردية</p>
+            </div>
+            <span id="rows-count-badge" data-design-text-token="label-md" class="px-3 py-1 rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-md tabular-nums">عرض 6 سجلات</span>
+          </header>
+
+          <!-- COMPONENT: table-standard -->
+          <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full overflow-x-auto border border-light-outline-variant rounded-md">
+            <table class="w-full text-right border-collapse">
+              <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                <tr>
+                  <th scope="col" class="px-4 py-3 text-light-on-surface-variant">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">القلاب</span>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-light-on-surface-variant">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">السائق</span>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-light-on-surface-variant">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">الموقع والوردية</span>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-light-on-surface-variant">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">النقلات</span>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-light-on-surface-variant">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">سعر النقلة</span>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-light-on-surface-variant">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">الإيراد</span>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-light-on-surface-variant">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">المصاريف</span>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-light-on-surface-variant">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">الصافي</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="daily-entries-body" class="divide-y divide-light-outline-variant">
+                <tr data-site="طريق الرياض الشمالي" data-period="صباحية" data-search="DT-004 خالد سعيد القحطاني" class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="px-4 py-3.5">
+                    <span class="px-2 py-1 rounded bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-md tabular-nums">DT-004</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">خالد سعيد القحطاني</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface-variant">
+                    <div class="flex flex-col">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">طريق الرياض الشمالي</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">وردية صباحية</span>
+                    </div>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface tabular-nums">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">22</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface-variant tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md">400 ر.س</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">8,800 ر.س</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-warning tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md">650 ر.س (جاز)</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-success tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">8,150 ر.س</span>
+                  </td>
+                </tr>
+
+                <tr data-site="محجر جدة الشرقي" data-period="صباحية" data-search="DT-011 فهد عبدالله الدوسري" class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="px-4 py-3.5">
+                    <span class="px-2 py-1 rounded bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-md tabular-nums">DT-011</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">فهد عبدالله الدوسري</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface-variant">
+                    <div class="flex flex-col">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">محجر جدة الشرقي</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">وردية صباحية</span>
+                    </div>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface tabular-nums">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">19</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface-variant tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md">370 ر.س</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">7,030 ر.س</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-warning tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md">520 ر.س (جاز)</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-success tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">6,510 ر.س</span>
+                  </td>
+                </tr>
+
+                <tr data-site="مشروع الدمام اللوجستي" data-period="صباحية" data-search="DT-002 محمد راشد الشمري" class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="px-4 py-3.5">
+                    <span class="px-2 py-1 rounded bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-md tabular-nums">DT-002</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">محمد راشد الشمري</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface-variant">
+                    <div class="flex flex-col">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">مشروع الدمام اللوجستي</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">وردية صباحية</span>
+                    </div>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface tabular-nums">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">16</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface-variant tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md">350 ر.س</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">5,600 ر.س</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-warning tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md">780 ر.س (جاز + بنشر)</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-success tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">4,820 ر.س</span>
+                  </td>
+                </tr>
+
+                <tr data-site="طريق الرياض الشمالي" data-period="مسائية" data-search="DT-019 طارق ناصر الحربي" class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="px-4 py-3.5">
+                    <span class="px-2 py-1 rounded bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-md tabular-nums">DT-019</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">طارق ناصر الحربي</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface-variant">
+                    <div class="flex flex-col">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">طريق الرياض الشمالي</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">وردية مسائية</span>
+                    </div>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface tabular-nums">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">18</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface-variant tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md">400 ر.س</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">7,200 ر.س</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-warning tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md">490 ر.س (جاز)</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-success tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">6,710 ر.س</span>
+                  </td>
+                </tr>
+
+                <tr data-site="توسعة نيوم الإنشائية" data-period="مسائية" data-search="DT-007 سالم حمدان العتيبي" class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="px-4 py-3.5">
+                    <span class="px-2 py-1 rounded bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-md tabular-nums">DT-007</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">سالم حمدان العتيبي</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface-variant">
+                    <div class="flex flex-col">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">توسعة نيوم الإنشائية</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">وردية مسائية</span>
+                    </div>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface tabular-nums">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">14</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface-variant tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md">360 ر.س</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">5,040 ر.س</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-warning tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md">440 ر.س (جاز)</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-success tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">4,600 ر.س</span>
+                  </td>
+                </tr>
+
+                <tr data-site="محجر جدة الشرقي" data-period="مسائية" data-search="DT-008 ماجد علي الزهراني" class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="px-4 py-3.5">
+                    <span class="px-2 py-1 rounded bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-md tabular-nums">DT-008</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">ماجد علي الزهراني</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface-variant">
+                    <div class="flex flex-col">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">محجر جدة الشرقي</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">وردية مسائية</span>
+                    </div>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface tabular-nums">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">15</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface-variant tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md">370 ر.س</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-light-on-surface tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">5,550 ر.س</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-warning tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md">310 ر.س (جاز)</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-success tabular-nums whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-body text-body-md font-semibold">5,240 ر.س</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Section 3: Daily Expense Breakdown & Shift Summary -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <!-- Expense Breakdown by ExpenseType -->
+          <article class="lg:col-span-6 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-sm p-6 flex flex-col gap-4">
+            <header class="flex items-center justify-between gap-2">
+              <div>
+                <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">توزيع مصاريف اليوم حسب النوع</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">إجمالي المصاريف التشغيلية المسجلة: 14,850 ر.س</p>
+              </div>
+              <span class="w-9 h-9 rounded-md bg-accent-container text-on-accent-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]">receipt_long</span>
+              </span>
+            </header>
+
+            <div class="flex flex-col gap-4">
+              <div class="flex flex-col gap-1.5">
+                <div class="flex items-center justify-between">
+                  <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">وقود (جاز)</span>
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface tabular-nums">9,650 ر.س (65%)</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-light-surface-container-low overflow-hidden">
+                  <div style="width: 65%" class="h-full bg-light-primary rounded-full"></div>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <div class="flex items-center justify-between">
+                  <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">قطع غيار سريعة</span>
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface tabular-nums">3,270 ر.س (22%)</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-light-surface-container-low overflow-hidden">
+                  <div style="width: 22%" class="h-full bg-accent rounded-full"></div>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <div class="flex items-center justify-between">
+                  <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">بنشر وإطارات</span>
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface tabular-nums">1,930 ر.س (13%)</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-light-surface-container-low overflow-hidden">
+                  <div style="width: 13%" class="h-full bg-warning rounded-full"></div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Active Shifts Today -->
+          <article class="lg:col-span-6 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-sm p-6 flex flex-col gap-4">
+            <header class="flex items-center justify-between gap-2">
+              <div>
+                <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">ملخص الورديات المفتوحة اليوم</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">تاريخ التشغيل: 2026-12-11</p>
+              </div>
+              <span class="w-9 h-9 rounded-md bg-light-surface-container-low text-light-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]">calendar_today</span>
+              </span>
+            </header>
+
+            <div class="flex flex-col divide-y divide-light-outline-variant">
+              <div class="py-3 flex items-center justify-between gap-3">
+                <div class="flex flex-col">
+                  <span data-design-text-token="body-md" class="font-body text-body-md font-semibold text-light-on-surface">طريق الرياض الشمالي — صباحية</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">6 قلابات • 74 نقلة</span>
+                </div>
+                <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success-container text-on-success-container">
+                  <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">مكتملة</span>
+                </span>
+              </div>
+
+              <div class="py-3 flex items-center justify-between gap-3">
+                <div class="flex flex-col">
+                  <span data-design-text-token="body-md" class="font-body text-body-md font-semibold text-light-on-surface">محجر جدة الشرقي — صباحية ومسائية</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">5 قلابات • 58 نقلة</span>
+                </div>
+                <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success-container text-on-success-container">
+                  <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">نشطة</span>
+                </span>
+              </div>
+
+              <div class="py-3 flex items-center justify-between gap-3">
+                <div class="flex flex-col">
+                  <span data-design-text-token="body-md" class="font-body text-body-md font-semibold text-light-on-surface">توسعة نيوم الإنشائية — مسائية</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">4 قلابات • 52 نقلة</span>
+                </div>
+                <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container">
+                  <span class="w-1.5 h-1.5 rounded-full bg-warning"></span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">قيد التشغيل</span>
+                </span>
+              </div>
+            </div>
+          </article>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Quick Action Modal (Start Shift / Log Maintenance) -->
+  <div id="quick-modal" hidden class="fixed inset-0 z-50 bg-light-on-surface/50 flex items-center justify-center p-4">
+    <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md w-full max-w-md p-6 flex flex-col gap-5">
+      <header class="flex items-center justify-between gap-2 border-b border-light-outline-variant pb-3">
+        <h3 id="modal-title" data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">بدء وردية جديدة</h3>
+        <button type="button" onclick="closeQuickModal()" aria-label="إغلاق" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container-low">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </header>
+      <form onsubmit="handleQuickSubmit(event)" class="flex flex-col gap-4">
+        <div class="flex flex-col gap-1.5">
+          <label for="modal-date" data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">التاريخ</label>
+          <input id="modal-date" type="date" value="2026-12-11" required class="rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface text-body-md font-body px-3 py-2 focus:border-light-primary focus:ring-light-primary">
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label id="modal-select-label" for="modal-select" data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">الموقع</label>
+          <select id="modal-select" class="rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface text-body-md font-body px-3 py-2 focus:border-light-primary focus:ring-light-primary">
+            <option>مشروع طريق الرياض الشمالي</option>
+            <option>محجر جدة الشرقي</option>
+            <option>مشروع الدمام اللوجستي</option>
+            <option>توسعة نيوم الإنشائية</option>
+          </select>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label for="modal-notes" data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">ملاحظات</label>
+          <textarea id="modal-notes" rows="2" placeholder="أدخل تفاصيل إضافية..." class="rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface text-body-md font-body px-3 py-2 focus:border-light-primary focus:ring-light-primary"></textarea>
+        </div>
+        <footer class="flex items-center justify-end gap-3 pt-2">
+          <button type="button" onclick="closeQuickModal()" class="px-4 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low text-label-lg font-label">إلغاء</button>
+          <button type="submit" class="px-4 py-2 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container text-label-lg font-label">حفظ السجل</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let activePeriod = 'all';
+
+    function setShiftPeriod(period, btn) {
+      activePeriod = period;
+      document.querySelectorAll('.shift-period-btn').forEach(el => {
+        el.className = 'shift-period-btn px-3 py-1 rounded text-light-on-surface-variant hover:text-light-on-surface text-label-md font-label';
+      });
+      btn.className = 'shift-period-btn px-3 py-1 rounded bg-light-surface-container-lowest text-light-on-surface shadow-sm text-label-md font-label';
+      filterDailyReport();
+    }
+
+    function filterDailyReport() {
+      const siteVal = document.getElementById('header-site-filter').value;
+      const searchVal = document.getElementById('report-search').value.trim().toLowerCase();
+      const rows = document.querySelectorAll('#daily-entries-body > tr');
+      let visibleCount = 0;
+
+      rows.forEach(row => {
+        const matchSite = siteVal === 'all' || row.dataset.site === siteVal;
+        const matchPeriod = activePeriod === 'all' || row.dataset.period === activePeriod;
+        const matchSearch = !searchVal || row.dataset.search.toLowerCase().includes(searchVal);
+
+        if (matchSite && matchPeriod && matchSearch) {
+          row.classList.remove('hidden');
+          visibleCount++;
+        } else {
+          row.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('rows-count-badge').textContent = `عرض ${visibleCount} سجلات`;
+    }
+
+    function toggleSidebar() {
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      sidebar.classList.toggle('translate-x-full');
+      backdrop.classList.toggle('hidden');
+    }
+
+    function openQuickModal(type) {
+      const modal = document.getElementById('quick-modal');
+      const title = document.getElementById('modal-title');
+      const label = document.getElementById('modal-select-label');
+      const select = document.getElementById('modal-select');
+
+      if (type === 'shift') {
+        title.textContent = 'بدء وردية جديدة';
+        label.textContent = 'الموقع';
+        select.innerHTML = '<option>مشروع طريق الرياض الشمالي</option><option>محجر جدة الشرقي</option><option>مشروع الدمام اللوجستي</option><option>توسعة نيوم الإنشائية</option>';
+      } else {
+        title.textContent = 'تسجيل سجل صيانة';
+        label.textContent = 'القلاب';
+        select.innerHTML = '<option>DT-004 — مرسيدس أكتروس</option><option>DT-011 — فولفو FMX</option><option>DT-014 — مان TGS</option>';
+      }
+      modal.hidden = false;
+    }
+
+    function closeQuickModal() {
+      document.getElementById('quick-modal').hidden = true;
+    }
+
+    function handleQuickSubmit(e) {
+      e.preventDefault();
+      closeQuickModal();
+    }
+  </script>
+
+
+</body></html>

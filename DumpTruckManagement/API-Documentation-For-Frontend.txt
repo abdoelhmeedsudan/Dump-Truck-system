@@ -1,0 +1,1062 @@
+================================================================================
+  نظام إدارة القلابات - DumpTruck Management System
+  توثيق API كامل للفرونت إند (Frontend)
+  الإصدار: 1.0 | .NET 8 Web API
+================================================================================
+
+جدول المحتويات
+--------------
+1.  نظرة عامة على النظام (Business Overview)
+2.  نموذج البيانات والعلاقات (Domain Model)
+3.  قواعد العمل (Business Rules)
+4.  المصادقة (Authentication)
+5.  هيكل الاستجابة الموحد (Response Wrapper)
+6.  التصفح (Pagination)
+7.  الـ Enums
+8.  نقاط النهاية (API Endpoints)
+9.  الـ DTOs (تفصيل كامل)
+10. لوحة التحكم (Dashboard)
+11. ملاحظات التكامل مع الفرونت
+
+
+================================================================================
+1. نظرة عامة على النظام (Business Overview)
+================================================================================
+
+النظام يدير عمليات شركة قلابات (شاحنات قلاب) وتشمل:
+
+  أ) البيانات الأساسية (Master Data):
+     - القلابات (DumpTrucks): أسطول الشاحنات
+     - السائقين (Drivers): من يقود القلاب
+     - المواقع (Sites): أماكن التشغيل (مناجم/مواقع عمل)
+     - أنواع المصاريف (ExpenseTypes): جاز، بنشر، قطع غيار...
+     - أنواع الصيانة (MaintenanceTypes): تغيير زيت، كهرباء...
+     - أسعار النقلات (RevenueRates): سعر النقلة لكل موقع عبر الزمن
+
+  ب) العمليات اليومية (Operations):
+     - الوردية (Shift): يوم تشغيل في موقع معين (تاريخ + موقع)
+     - سجل التشغيل (ShiftTruckEntry): قلاب + سائق + عدد نقلات في يوم محدد
+     - مصروف الوردية (ShiftExpense): مصروف مرتبط بسجل تشغيل معين
+
+  ج) الصيانة:
+     - سجل الصيانة (MaintenanceRecord): عملية صيانة لقلاب معين
+
+  د) التقارير:
+     - لوحة التحكم (Dashboard): إحصائيات، رسوم بيانية، نشاط أخير
+
+تدفق العمل اليومي المعتاد:
+  1. إنشاء وردية (Shift) = تاريخ + موقع
+  2. إضافة سجلات تشغيل (ShiftTruckEntry) لكل قلاب عمل في ذلك اليوم
+  3. تسجيل مصاريف (ShiftExpense) لكل سجل تشغيل (جاز، بنشر...)
+  4. النظام يحسب الإيرادات من: عدد النقلات × سعر النقلة
+
+
+================================================================================
+2. نموذج البيانات والعلاقات (Domain Model)
+================================================================================
+
+                    ┌─────────────┐
+                    │    Site     │ (الموقع)
+                    └──────┬──────┘
+                           │ 1
+                           │
+              ┌────────────┼────────────┐
+              │            │            │
+              ▼ *          ▼ *          │
+        ┌──────────┐  ┌────────────┐   │
+        │  Shift   │  │RevenueRate │   │
+        │ (وردية)  │  │(سعر نقلة)  │   │
+        └────┬─────┘  └────────────┘   │
+             │ 1                        │
+             │                          │
+             ▼ *                        │
+   ┌──────────────────┐                 │
+   │ ShiftTruckEntry  │ (سجل تشغيل)    │
+   │ قلاب+سائق+نقلات  │                 │
+   └────────┬─────────┘                 │
+            │ 1                         │
+            │                           │
+            ▼ *                         │
+   ┌──────────────────┐                 │
+   │  ShiftExpense    │ (مصروف يومي)    │
+   └──────────────────┘                 │
+                                         │
+   ┌─────────────┐    ┌──────────────┐  │
+   │  DumpTruck  │◄───│Maintenance   │  │
+   │  (القلاب)   │    │   Record     │  │
+   └──────┬──────┘    └──────────────┘  │
+          │                              │
+          ▼                              │
+   ┌─────────────┐                       │
+   │   Driver    │ (السائق)              │
+   └─────────────┘                       │
+
+الكيانات الأساسية وحقولها (EntityBase مشترك):
+  - Id: Guid (مفتاح أساسي)
+  - CreatedAt: DateTime
+  - CreatedBy: string (معرف المستخدم الذي أنشأ السجل)
+  - EditAt: DateTime? (تاريخ آخر تعديل)
+  - EditBy: string? (معرف آخر معدّل)
+  - IsDeleted: bool (حذف منطقي - لا يُحذف فعلياً من DB)
+
+ملاحظة: حقول EntityBase لا تُرجع في DTOs للفرونت حالياً.
+
+
+================================================================================
+3. قواعد العمل (Business Rules)
+================================================================================
+
+3.1 الحذف (Soft Delete)
+-------------------------
+  - جميع عمليات DELETE هي حذف منطقي (IsDeleted = true)
+  - السجلات المحذوفة لا تظهر في أي استعلام GET
+  - لا يمكن استرجاعها من API حالياً
+
+3.2 حساب الإيرادات (Revenue Calculation)
+-----------------------------------------
+  لكل سجل تشغيل (ShiftTruckEntry):
+
+  إذا كان TripUnitPrice موجود (ليس null):
+      الإيراد = TripsCount × TripUnitPrice
+
+  إذا كان TripUnitPrice = null:
+      الإيراد = TripsCount × سعر النقلة من جدول RevenueRates
+      حيث يُختار السعر الأحدث (EffectiveFrom) الذي:
+        - SiteId يطابق موقع الوردية
+        - EffectiveFrom <= تاريخ الوردية (ShiftDate)
+
+  إذا لم يوجد سعر: الإيراد = 0
+
+3.3 حساب المصروفات الشهرية (Dashboard)
+---------------------------------------
+  المصروفات الشهرية = مجموع ShiftExpense.Amount
+                    + مجموع MaintenanceRecord.TotalCost
+  (للشهر الحالي)
+
+3.4 صافي الربح (Dashboard)
+--------------------------
+  NetProfit = MonthlyRevenue - MonthlyExpenses
+
+3.5 متوسط النقلات اليومية (Dashboard)
+-------------------------------------
+  AverageDailyTrips = MonthlyTrips / MonthlyShifts
+  (إذا MonthlyShifts = 0 → النتيجة 0)
+
+3.6 سعر الصيانة (MaintenanceRecord)
+------------------------------------
+  TotalCost = PartsCost + LaborCost
+  يُرسل من الفرونت عند الإنشاء/التعديل (لا يُحسب تلقائياً في API)
+
+3.7 الوردية (Shift)
+-------------------
+  تمثل يوم تشغيل واحد في موقع واحد
+  عادة: وردية واحدة لكل (تاريخ + موقع)
+
+3.8 سجل التشغيل (ShiftTruckEntry)
+----------------------------------
+  - يربط: وردية + قلاب + سائق (اختياري) + عدد نقلات
+  - TripUnitPrice اختياري: إذا أُدخل يُثبّت السعر وقت الإدخال
+  - المصاريف (ShiftExpense) تُربط بسجل التشغيل وليس بالوردية مباشرة
+
+3.9 أسعار النقلات (RevenueRate)
+--------------------------------
+  - لكل موقع يمكن وجود عدة أسعار عبر الزمن
+  - EffectiveFrom: تاريخ بداية تطبيق السعر
+  - CurrencyCode: افتراضي "SAR"
+  - ExchangeRateToSar: اختياري (لتحويل عملات أخرى)
+
+3.10 التواريخ
+-------------
+  - ShiftDate, MaintenanceDate, EffectiveFrom: DateOnly
+    صيغة JSON: "yyyy-MM-dd"  مثال: "2026-01-19"
+  - CreatedAt, ActivityDate, Expiration: DateTime (ISO 8601)
+    مثال: "2026-01-19T10:30:00"
+
+3.11 الترتيب الافتراضي في القوائم
+----------------------------------
+  - معظم القوائم: OrderByDescending(CreatedAt)
+  - RevenueRate: OrderByDescending(EffectiveFrom) ثم CreatedAt
+  - MaintenanceRecord: OrderByDescending(MaintenanceDate) ثم CreatedAt
+
+
+================================================================================
+4. المصادقة (Authentication)
+================================================================================
+
+Base URL: http://localhost:5004/api  (أو VITE_API_BASE_URL)
+
+الرأس المطلوب لجميع الطلبات المحمية:
+  Authorization: Bearer {token}
+
+مدة صلاحية التوكن: 24 ساعة
+
+عند 401 Unauthorized: أعد التوجيه لصفحة تسجيل الدخول
+
+--- POST /api/Auth/login (بدون توكن) ---
+Request Body (LoginDto):
+{
+  "userNameOrEmail": "Admin",        // string - مطلوب
+  "password": "Admin@0489"           // string - مطلوب
+}
+
+Response: Response<AuthResponseDto>
+{
+  "succeeded": true,
+  "message": "تم تسجيل الدخول بنجاح",
+  "httpStatusCode": 200,
+  "data": {
+    "token": "eyJhbGciOiJIUzI1NiIs...",
+    "expiration": "2026-01-20T10:30:00",
+    "userId": "4c2a4ce2-cd12-4a98-bcbc-0bb1c58184d1",
+    "userName": "Admin",
+    "email": "admin@admin.com",
+    "fullName": ""
+  }
+}
+
+--- POST /api/Auth/register (بدون توكن - غير محمي حالياً) ---
+Request Body (RegisterDto):
+{
+  "fullName": "أحمد محمد",           // string - مطلوب
+  "userName": "ahmed",               // string - مطلوب
+  "email": "ahmed@example.com",      // string - مطلوب (بريد صحيح)
+  "password": "123456",              // string - مطلوب (6 أحرف على الأقل)
+  "confirmPassword": "123456"        // string - مطلوب (يجب أن يطابق password)
+}
+
+Response: Response<AuthResponseDto> (نفس هيكل Login + token)
+
+ملاحظات:
+  - المستخدم الجديد يُضاف لدور "User" إن وُجد
+  - لا يوجد حالياً: change-username, change-password endpoints
+  - الأدوار (Roles) موجودة في JWT claims لكن لا تُرجع في AuthResponseDto
+
+
+================================================================================
+5. هيكل الاستجابة الموحد (Response Wrapper)
+================================================================================
+
+جميع استجابات API (ما عدا AuthController المباشر) تُغلّف بـ Response<T>:
+
+interface Response<T> {
+  httpStatusCode: number;    // رمز HTTP (200, 201, 400, 404...)
+  succeeded: boolean;          // true = نجاح
+  message: string | null;      // رسالة عربية/إنجليزية
+  errors: string[] | null;     // قائمة أخطاء (عند الفشل)
+  modelErrors: object | null; // أخطاء التحقق من النموذج
+  data: T | null;             // البيانات الفعلية
+}
+
+مثال نجاح (عنصر واحد):
+{
+  "succeeded": true,
+  "message": "Created Successfully",
+  "httpStatusCode": 201,
+  "data": { ... }
+}
+
+مثال نجاح (قائمة مصفّحة):
+{
+  "succeeded": true,
+  "httpStatusCode": 200,
+  "data": {
+    "currentPage": 1,
+    "totalPages": 5,
+    "pageSize": 10,
+    "totalCount": 47,
+    "hasPrevious": false,
+    "hasNext": true,
+    "items": [ ... ]
+  }
+}
+
+مثال فشل:
+{
+  "succeeded": false,
+  "message": "DumpTruck not found",
+  "httpStatusCode": 404,
+  "data": null
+}
+
+ملاحظة مهمة للفرونت:
+  - HTTP status قد يكون 200 حتى عند succeeded=false (في بعض الحالات)
+  - تحقق دائماً من response.data.succeeded أو response.succeeded
+  - للوصول للبيانات: response.data.data (للقوائم: response.data.data.items)
+
+
+================================================================================
+6. التصفح (Pagination)
+================================================================================
+
+معاملات مشتركة (Query String) لجميع قوائم GET:
+
+  PageNumber: int    افتراضي = 1
+  PageSize:   int    افتراضي = 10، أقصى = 50
+
+هيكل PagedList<T> في data:
+{
+  "currentPage": 1,
+  "totalPages": 3,
+  "pageSize": 10,
+  "totalCount": 25,
+  "hasPrevious": false,
+  "hasNext": true,
+  "items": [ ... ]
+}
+
+مثال طلب:
+  GET /api/DumpTruck?PageNumber=1&PageSize=10&SearchTerm=DT
+
+
+================================================================================
+7. الـ Enums
+================================================================================
+
+--- DumpTruckStatus (حالة القلاب) ---
+يُرسل ويُستقبل كـ number في JSON
+
+  القيمة | الاسم              | الوصف              | عرض عربي مقترح
+  -------|--------------------|--------------------|------------------
+  1      | Active             | شغال / متاح        | نشط
+  2      | Inactive           | متوقف              | متوقف
+  3      | UnderMaintenance   | تحت الصيانة        | صيانة
+
+مثال في JSON:
+  "status": 1
+
+--- RecentActivity ActivityType (لوحة التحكم) ---
+يُرجع كـ string:
+
+  القيمة              | الوصف
+  --------------------|----------------------------------
+  ShiftStart          | بدء وردية جديدة
+  MaintenanceComplete | انتهاء صيانة
+  ProblemAlert        | قلاب في الصيانة
+  PaymentReceipt      | استلام دفعة (سجل تشغيل جديد)
+
+
+================================================================================
+8. نقاط النهاية (API Endpoints)
+================================================================================
+
+جميع الـ Controllers التالية تتطلب [Authorize] ما عدا Auth/login و Auth/register
+
+نمط CRUD موحد لكل مورد:
+  GET    /api/{Controller}           → قائمة مصفّحة
+  GET    /api/{Controller}/{id}      → عنصر واحد
+  POST   /api/{Controller}           → إنشاء
+  PUT    /api/{Controller}           → تعديل (id في body)
+  DELETE /api/{Controller}/{id}      → حذف منطقي
+
+--------------------------------------------------------------------------------
+8.1 Dashboard
+--------------------------------------------------------------------------------
+GET /api/Dashboard
+  Auth: مطلوب
+  Response: Response<DashboardDto>
+
+--------------------------------------------------------------------------------
+8.2 DumpTruck (القلابات)
+--------------------------------------------------------------------------------
+GET    /api/DumpTruck
+  Query: PageNumber, PageSize, SearchTerm
+  SearchTerm يبحث في: TruckNumber, PlateNumber, Model
+  Response: Response<PagedList<DumpTruckDto>>
+
+GET    /api/DumpTruck/{id}
+  Response: Response<DumpTruckDto>
+
+POST   /api/DumpTruck
+  Body: CreateDumpTruckDto
+  Response: Response<DumpTruckDto>
+
+PUT    /api/DumpTruck
+  Body: UpdateDumpTruckDto
+  Response: Response<DumpTruckDto>
+
+DELETE /api/DumpTruck/{id}
+  Response: Response<bool>
+
+--------------------------------------------------------------------------------
+8.3 Driver (السائقين)
+--------------------------------------------------------------------------------
+GET    /api/Driver
+  Query: PageNumber, PageSize, SearchTerm, IsActive
+  SearchTerm يبحث في: FullName, PhoneNumber
+  ملاحظة: IsActive في ParamDto موجود لكن غير مُطبّق في Handler حالياً
+  Response: Response<PagedList<DriverDto>>
+
+GET    /api/Driver/{id}
+POST   /api/Driver          Body: CreateDriverDto
+PUT    /api/Driver          Body: UpdateDriverDto
+DELETE /api/Driver/{id}
+
+--------------------------------------------------------------------------------
+8.4 Site (المواقع)
+--------------------------------------------------------------------------------
+GET    /api/Site
+  Query: PageNumber, PageSize, SearchTerm
+  SearchTerm يبحث في: Name, Code
+  Response: Response<PagedList<SiteDto>>
+
+GET    /api/Site/{id}
+POST   /api/Site            Body: CreateSiteDto
+PUT    /api/Site            Body: UpdateSiteDto
+DELETE /api/Site/{id}
+
+--------------------------------------------------------------------------------
+8.5 Shift (الورديات)
+--------------------------------------------------------------------------------
+GET    /api/Shift
+  Query: PageNumber, PageSize, SearchTerm, SiteId
+  SearchTerm يبحث في: Notes
+  SiteId: فلترة حسب الموقع (Guid?)
+  Response: Response<PagedList<ShiftDto>>
+
+GET    /api/Shift/{id}
+POST   /api/Shift           Body: CreateShiftDto
+PUT    /api/Shift           Body: UpdateShiftDto
+DELETE /api/Shift/{id}
+
+--------------------------------------------------------------------------------
+8.6 ShiftTruckEntry (سجلات التشغيل)
+--------------------------------------------------------------------------------
+GET    /api/ShiftTruckEntry
+  Query: PageNumber, PageSize, SearchTerm, ShiftId, DumpTruckId
+  SearchTerm يبحث في: Notes
+  ShiftId: فلترة حسب الوردية
+  DumpTruckId: فلترة حسب القلاب
+  Response: Response<PagedList<ShiftTruckEntryDto>>
+
+GET    /api/ShiftTruckEntry/{id}
+POST   /api/ShiftTruckEntry  Body: CreateShiftTruckEntryDto
+PUT    /api/ShiftTruckEntry  Body: UpdateShiftTruckEntryDto
+DELETE /api/ShiftTruckEntry/{id}
+
+--------------------------------------------------------------------------------
+8.7 ExpenseType (أنواع المصاريف)
+--------------------------------------------------------------------------------
+GET    /api/ExpenseType
+  Query: PageNumber, PageSize, SearchTerm, IsActive
+  SearchTerm يبحث في: Name, Notes
+  IsActive: bool? (فلترة النشط/غير النشط)
+  Response: Response<PagedList<ExpenseTypeDto>>
+
+GET    /api/ExpenseType/{id}
+POST   /api/ExpenseType     Body: CreateExpenseTypeDto
+PUT    /api/ExpenseType     Body: UpdateExpenseTypeDto
+DELETE /api/ExpenseType/{id}
+
+--------------------------------------------------------------------------------
+8.8 ShiftExpense (مصاريف الوردية)
+--------------------------------------------------------------------------------
+GET    /api/ShiftExpense
+  Query: PageNumber, PageSize, SearchTerm, ShiftTruckEntryId, ExpenseTypeId
+  SearchTerm يبحث في: Notes
+  Response: Response<PagedList<ShiftExpenseDto>>
+
+GET    /api/ShiftExpense/{id}
+POST   /api/ShiftExpense     Body: CreateShiftExpenseDto
+PUT    /api/ShiftExpense     Body: UpdateShiftExpenseDto
+DELETE /api/ShiftExpense/{id}
+
+--------------------------------------------------------------------------------
+8.9 MaintenanceType (أنواع الصيانة)
+--------------------------------------------------------------------------------
+GET    /api/MaintenanceType
+  Query: PageNumber, PageSize, SearchTerm, IsActive
+  SearchTerm يبحث في: Name, Notes
+  Response: Response<PagedList<MaintenanceTypeDto>>
+
+GET    /api/MaintenanceType/{id}
+POST   /api/MaintenanceType  Body: CreateMaintenanceTypeDto
+PUT    /api/MaintenanceType  Body: UpdateMaintenanceTypeDto
+DELETE /api/MaintenanceType/{id}
+
+--------------------------------------------------------------------------------
+8.10 MaintenanceRecord (سجلات الصيانة)
+--------------------------------------------------------------------------------
+GET    /api/MaintenanceRecord
+  Query: PageNumber, PageSize, SearchTerm, DumpTruckId, MaintenanceTypeId
+  SearchTerm يبحث في: DoneBy, Notes
+  Response: Response<PagedList<MaintenanceRecordDto>>
+
+GET    /api/MaintenanceRecord/{id}
+POST   /api/MaintenanceRecord  Body: CreateMaintenanceRecordDto
+PUT    /api/MaintenanceRecord  Body: UpdateMaintenanceRecordDto
+DELETE /api/MaintenanceRecord/{id}
+
+--------------------------------------------------------------------------------
+8.11 RevenueRate (أسعار النقلات)
+--------------------------------------------------------------------------------
+GET    /api/RevenueRate
+  Query: PageNumber, PageSize, SearchTerm, SiteId
+  SearchTerm يبحث في: CurrencyCode, Notes
+  SiteId: فلترة حسب الموقع
+  Response: Response<PagedList<RevenueRateDto>>
+
+GET    /api/RevenueRate/{id}
+POST   /api/RevenueRate      Body: CreateRevenueRateDto
+PUT    /api/RevenueRate      Body: UpdateRevenueRateDto
+DELETE /api/RevenueRate/{id}
+
+
+================================================================================
+9. الـ DTOs (تفصيل كامل)
+================================================================================
+
+ملاحظة: أسماء الحقول في JSON تكون camelCase تلقائياً من ASP.NET Core
+  مثال: TruckNumber → truckNumber
+
+--------------------------------------------------------------------------------
+9.1 Auth DTOs
+--------------------------------------------------------------------------------
+
+LoginDto (Request):
+  userNameOrEmail: string   مطلوب
+  password:        string   مطلوب
+
+RegisterDto (Request):
+  fullName:        string   مطلوب
+  userName:        string   مطلوب
+  email:           string   مطلوب (صيغة بريد صحيحة)
+  password:        string   مطلوب (6+ أحرف)
+  confirmPassword: string   مطلوب (يطابق password)
+
+AuthResponseDto (Response):
+  token:      string
+  expiration: DateTime
+  userId:     string (Guid)
+  userName:   string
+  email:      string
+  fullName:   string
+
+--------------------------------------------------------------------------------
+9.2 DumpTruck DTOs
+--------------------------------------------------------------------------------
+
+DumpTruckDto (Response):
+  id:           Guid
+  truckNumber:  string       رقم القلاب الداخلي (مثال: DT-001)
+  plateNumber:  string       رقم اللوحة
+  truckType:    string       نوع القلاب (نص حر: Small/Medium/Large)
+  model:        string?      الطراز (اختياري)
+  loadCapacity: decimal      الحمولة القصوى (طن)
+  status:       DumpTruckStatus (number: 1|2|3)
+  notes:        string?
+
+CreateDumpTruckDto (Request - POST):
+  truckNumber:  string       مطلوب
+  plateNumber:  string       مطلوب
+  truckType:    string       مطلوب
+  model:        string?
+  loadCapacity: decimal
+  status:       DumpTruckStatus
+  notes:        string?
+
+UpdateDumpTruckDto (Request - PUT):
+  id:           Guid         مطلوب
+  truckNumber:  string
+  plateNumber:  string
+  truckType:    string
+  model:        string?
+  loadCapacity: decimal
+  status:       DumpTruckStatus
+  notes:        string?
+
+DumpTruckParamDto (Query):
+  pageNumber:  int
+  pageSize:    int
+  searchTerm:  string?
+
+--------------------------------------------------------------------------------
+9.3 Driver DTOs
+--------------------------------------------------------------------------------
+
+DriverDto (Response):
+  id:          Guid
+  fullName:    string
+  phoneNumber: string?
+  nationalId:  string?      رقم الهوية/الإقامة
+  isActive:    boolean
+  notes:       string?
+
+CreateDriverDto (Request):
+  fullName:    string       مطلوب
+  phoneNumber: string?
+  nationalId:  string?
+  isActive:    boolean      افتراضي true
+  notes:       string?
+
+UpdateDriverDto (Request):
+  id:          Guid         مطلوب
+  fullName:    string
+  phoneNumber: string?
+  nationalId:  string?
+  isActive:    boolean
+  notes:       string?
+
+DriverParamDto (Query):
+  pageNumber:  int
+  pageSize:    int
+  searchTerm:  string?
+  isActive:    boolean      (موجود في DTO - غير مُطبّق في API حالياً)
+
+--------------------------------------------------------------------------------
+9.4 Site DTOs
+--------------------------------------------------------------------------------
+
+SiteDto (Response):
+  id:    Guid
+  name:  string       اسم الموقع
+  code:  string?      رمز مختصر (مثال: M1)
+  notes: string?
+
+CreateSiteDto (Request):
+  name:  string       مطلوب
+  code:  string?
+  notes: string?
+
+UpdateSiteDto (Request):
+  id:    Guid         مطلوب
+  name:  string
+  code:  string?
+  notes: string?
+
+SiteParamDto (Query):
+  pageNumber: int
+  pageSize:   int
+  searchTerm: string?
+
+--------------------------------------------------------------------------------
+9.5 Shift DTOs
+--------------------------------------------------------------------------------
+
+ShiftDto (Response):
+  id:        Guid
+  shiftDate: string       DateOnly "yyyy-MM-dd"
+  siteId:    Guid
+  notes:     string?
+
+CreateShiftDto (Request):
+  shiftDate: string       DateOnly "yyyy-MM-dd" - مطلوب
+  siteId:    Guid         مطلوب
+  notes:     string?
+
+UpdateShiftDto (Request):
+  id:        Guid         مطلوب
+  shiftDate: string       DateOnly
+  siteId:    Guid
+  notes:     string?
+
+ShiftParamDto (Query):
+  pageNumber: int
+  pageSize:   int
+  searchTerm: string?
+  siteId:     Guid?
+
+--------------------------------------------------------------------------------
+9.6 ShiftTruckEntry DTOs
+--------------------------------------------------------------------------------
+
+ShiftTruckEntryDto (Response):
+  id:            Guid
+  shiftId:       Guid
+  dumpTruckId:   Guid
+  driverId:      Guid?        اختياري
+  tripsCount:    int          عدد النقلات
+  tripUnitPrice: decimal?     سعر النقلة المثبت (اختياري)
+  notes:         string?
+
+CreateShiftTruckEntryDto (Request):
+  shiftId:       Guid         مطلوب
+  dumpTruckId:   Guid         مطلوب
+  driverId:      Guid?
+  tripsCount:    int
+  tripUnitPrice: decimal?
+  notes:         string?
+
+UpdateShiftTruckEntryDto (Request):
+  id:            Guid         مطلوب
+  shiftId:       Guid
+  dumpTruckId:   Guid
+  driverId:      Guid?
+  tripsCount:    int
+  tripUnitPrice: decimal?
+  notes:         string?
+
+ShiftTruckEntryParamDto (Query):
+  pageNumber:   int
+  pageSize:     int
+  searchTerm:   string?
+  shiftId:      Guid?
+  dumpTruckId:  Guid?
+
+--------------------------------------------------------------------------------
+9.7 ExpenseType DTOs
+--------------------------------------------------------------------------------
+
+ExpenseTypeDto (Response):
+  id:       Guid
+  name:     string       اسم نوع المصروف (جاز، بنشر...)
+  isActive: boolean
+  notes:    string?
+
+CreateExpenseTypeDto (Request):
+  name:     string       مطلوب
+  isActive: boolean
+  notes:    string?
+
+UpdateExpenseTypeDto (Request):
+  id:       Guid         مطلوب
+  name:     string
+  isActive: boolean
+  notes:    string?
+
+ExpenseTypeParamDto (Query):
+  pageNumber: int
+  pageSize:   int
+  searchTerm: string?
+  isActive:   boolean?
+
+--------------------------------------------------------------------------------
+9.8 ShiftExpense DTOs
+--------------------------------------------------------------------------------
+
+ShiftExpenseDto (Response):
+  id:                 Guid
+  shiftTruckEntryId:  Guid
+  expenseTypeId:      Guid
+  expenseTypeName:    string    (قد يكون null - غير مُعبّأ من AutoMapper حالياً)
+  amount:             decimal
+  notes:              string?
+
+CreateShiftExpenseDto (Request):
+  shiftTruckEntryId:  Guid     مطلوب
+  expenseTypeId:      Guid     مطلوب
+  amount:             decimal  مطلوب
+  notes:              string?
+
+UpdateShiftExpenseDto (Request):
+  id:                 Guid     مطلوب
+  shiftTruckEntryId:  Guid
+  expenseTypeId:      Guid
+  amount:             decimal
+  notes:              string?
+
+ShiftExpenseParamDto (Query):
+  pageNumber:          int
+  pageSize:            int
+  searchTerm:          string?
+  shiftTruckEntryId:   Guid?
+  expenseTypeId:       Guid?
+
+--------------------------------------------------------------------------------
+9.9 MaintenanceType DTOs
+--------------------------------------------------------------------------------
+
+MaintenanceTypeDto (Response):
+  id:       Guid
+  name:     string
+  isActive: boolean
+  notes:    string?
+
+CreateMaintenanceTypeDto (Request):
+  name:     string       مطلوب
+  isActive: boolean
+  notes:    string?
+
+UpdateMaintenanceTypeDto (Request):
+  id:       Guid         مطلوب
+  name:     string
+  isActive: boolean
+  notes:    string?
+
+MaintenanceTypeParamDto (Query):
+  pageNumber: int
+  pageSize:   int
+  searchTerm: string?
+  isActive:   boolean?
+
+--------------------------------------------------------------------------------
+9.10 MaintenanceRecord DTOs
+--------------------------------------------------------------------------------
+
+MaintenanceRecordDto (Response):
+  id:                 Guid
+  maintenanceDate:    string    DateOnly "yyyy-MM-dd"
+  dumpTruckId:        Guid
+  maintenanceTypeId:  Guid
+  partsCost:          decimal   تكلفة قطع الغيار
+  laborCost:          decimal   تكلفة العمل
+  totalCost:          decimal   الإجمالي (يُرسل من الفرونت)
+  doneBy:             string?   اسم الفني/الورشة
+  notes:              string?
+
+CreateMaintenanceRecordDto (Request):
+  maintenanceDate:    string    DateOnly - مطلوب
+  dumpTruckId:        Guid      مطلوب
+  maintenanceTypeId:  Guid      مطلوب
+  partsCost:          decimal
+  laborCost:          decimal
+  totalCost:          decimal   يُفضّل حسابه = partsCost + laborCost في الفرونت
+  doneBy:             string?
+  notes:              string?
+
+UpdateMaintenanceRecordDto (Request):
+  id:                 Guid      مطلوب
+  maintenanceDate:    string
+  dumpTruckId:        Guid
+  maintenanceTypeId:  Guid
+  partsCost:          decimal
+  laborCost:          decimal
+  totalCost:          decimal
+  doneBy:             string?
+  notes:              string?
+
+MaintenanceRecordParamDto (Query):
+  pageNumber:          int
+  pageSize:            int
+  searchTerm:          string?
+  dumpTruckId:         Guid?
+  maintenanceTypeId:   Guid?
+
+--------------------------------------------------------------------------------
+9.11 RevenueRate DTOs
+--------------------------------------------------------------------------------
+
+RevenueRateDto (Response):
+  id:                 Guid
+  siteId:             Guid
+  effectiveFrom:      string    DateOnly "yyyy-MM-dd"
+  ratePerTrip:        decimal   قيمة النقلة
+  currencyCode:       string    افتراضي "SAR"
+  exchangeRateToSar:  decimal?  سعر الصرف (اختياري)
+  notes:              string?
+
+CreateRevenueRateDto (Request):
+  siteId:             Guid      مطلوب
+  effectiveFrom:      string    DateOnly - مطلوب
+  ratePerTrip:        decimal   مطلوب
+  currencyCode:       string    افتراضي "SAR"
+  exchangeRateToSar:  decimal?
+  notes:              string?
+
+UpdateRevenueRateDto (Request):
+  id:                 Guid      مطلوب
+  siteId:             Guid
+  effectiveFrom:      string
+  ratePerTrip:        decimal
+  currencyCode:       string
+  exchangeRateToSar:  decimal?
+  notes:              string?
+
+RevenueRateParamDto (Query):
+  pageNumber: int
+  pageSize:   int
+  searchTerm: string?
+  siteId:     Guid?
+
+
+================================================================================
+10. لوحة التحكم (Dashboard)
+================================================================================
+
+GET /api/Dashboard
+Response: Response<DashboardDto>
+
+DashboardDto:
+{
+  stats: DashboardStatsDto,
+  revenueExpenseChart: RevenueExpenseChartDto[],
+  fleetStatus: FleetStatusDto,
+  recentActivities: RecentActivityDto[],
+  tripsChart: TripsChartDto[],
+  topDrivers: TopDriverDto[],
+  topTrucks: TopTruckDto[],
+  siteStatistics: SiteStatisticsDto[]
+}
+
+--- DashboardStatsDto (إحصائيات الشهر الحالي) ---
+  totalTrucks:       int       إجمالي القلابات (غير المحذوفة)
+  activeDrivers:     int       السائقين النشطين
+  monthlyRevenue:    decimal   إيرادات الشهر الحالي
+  netProfit:         decimal   صافي الربح
+  monthlyTrips:      int       إجمالي النقلات الشهرية
+  monthlyExpenses:   decimal   مصروفات الشهر (تشغيل + صيانة)
+  averageDailyTrips: double    متوسط النقلات/يوم
+  monthlyShifts:     int       عدد الورديات الشهرية
+
+--- FleetStatusDto (حالة الأسطول) ---
+  activeTrucks:      int       قلابات نشطة (status=1)
+  maintenanceTrucks: int       قلابات في صيانة (status=3)
+  inactiveTrucks:    int       قلابات متوقفة (status=2)
+
+--- RevenueExpenseChartDto[] (آخر 12 شهر) ---
+  month:     string    "يناير 2026"
+  revenue:   decimal
+  expenses:  decimal
+
+--- TripsChartDto[] (آخر 12 شهر) ---
+  month:       string
+  tripsCount:  int
+
+--- RecentActivityDto[] (آخر 10 أنشطة) ---
+  activityType:  string    انظر Enum في القسم 7
+  title:         string
+  description:   string?
+  activityDate:  DateTime
+
+--- TopDriverDto[] (أفضل 5 سائقين - الشهر الحالي) ---
+  driverId:     Guid
+  driverName:   string
+  totalTrips:   int
+  totalRevenue: decimal
+
+--- TopTruckDto[] (أفضل 5 قلابات - الشهر الحالي) ---
+  truckId:      Guid
+  truckNumber:  string
+  totalTrips:   int
+  totalRevenue: decimal
+
+--- SiteStatisticsDto[] (إحصائيات المواقع - الشهر الحالي) ---
+  siteId:         Guid
+  siteName:       string
+  monthlyTrips:   int
+  monthlyRevenue: decimal
+  monthlyShifts:  int
+
+
+================================================================================
+11. ملاحظات التكامل مع الفرونت
+================================================================================
+
+11.1 استخراج البيانات من Response
+-----------------------------------
+  // قائمة مصفّحة
+  const paginated = response.data;           // PagedList
+  const items = response.data.items;
+  const totalPages = response.data.totalPages;
+
+  // عنصر واحد
+  const item = response.data;                // الكائن مباشرة
+
+  // Dashboard
+  const dashboard = response.data;
+  const stats = response.data.stats;
+
+11.2 إرسال التوكن
+------------------
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${token}`
+  }
+
+11.3 تنسيق التواريخ للإرسال
+----------------------------
+  // DateOnly (shiftDate, maintenanceDate, effectiveFrom)
+  const shiftDate = "2026-01-19";  // yyyy-MM-dd
+
+  // من input type="date" في HTML
+  const date = inputElement.value; // جاهز بصيغة yyyy-MM-dd
+
+11.4 Guid في Query String
+--------------------------
+  GET /api/Shift?SiteId=4c2a4ce2-cd12-4a98-bcbc-0bb1c58184d1
+
+11.5 أمثلة JSON كاملة
+----------------------
+
+إنشاء وردية:
+POST /api/Shift
+{
+  "shiftDate": "2026-01-19",
+  "siteId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+  "notes": "وردية صباحية"
+}
+
+إنشاء سجل تشغيل:
+POST /api/ShiftTruckEntry
+{
+  "shiftId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+  "dumpTruckId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+  "driverId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+  "tripsCount": 15,
+  "tripUnitPrice": null,
+  "notes": ""
+}
+
+إنشاء مصروف:
+POST /api/ShiftExpense
+{
+  "shiftTruckEntryId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+  "expenseTypeId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+  "amount": 500.00,
+  "notes": "جاز - محطة X"
+}
+
+إنشاء سجل صيانة:
+POST /api/MaintenanceRecord
+{
+  "maintenanceDate": "2026-01-19",
+  "dumpTruckId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+  "maintenanceTypeId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+  "partsCost": 1000.00,
+  "laborCost": 300.00,
+  "totalCost": 1300.00,
+  "doneBy": "ورشة الأمان",
+  "notes": ""
+}
+
+تسجيل مستخدم (Register):
+POST /api/Auth/register
+{
+  "fullName": "أحمد محمد",
+  "userName": "ahmed",
+  "email": "ahmed@example.com",
+  "password": "123456",
+  "confirmPassword": "123456"
+}
+
+11.6 صفحات الفرونت المقترحة ↔ API
+----------------------------------
+  /auth                    → POST /api/Auth/login
+  /users/add               → POST /api/Auth/register
+  /dashboard               → GET  /api/Dashboard
+  /dump-trucks             → CRUD /api/DumpTruck
+  /drivers                 → CRUD /api/Driver
+  /sites                   → CRUD /api/Site
+  /shifts                  → CRUD /api/Shift
+  /shift-truck-entries     → CRUD /api/ShiftTruckEntry
+  /expense-types           → CRUD /api/ExpenseType
+  /shift-expenses          → CRUD /api/ShiftExpense
+  /maintenance-types       → CRUD /api/MaintenanceType
+  /maintenance-records     → CRUD /api/MaintenanceRecord
+  /revenue-rates           → CRUD /api/RevenueRate
+
+11.7 Lookups (قوائم منسدلة)
+----------------------------
+  للحصول على قوائم للـ dropdowns استخدم GET مع pageSize كبير:
+  GET /api/Site?PageSize=50
+  GET /api/Driver?PageSize=50
+  GET /api/DumpTruck?PageSize=50
+  GET /api/ExpenseType?IsActive=true&PageSize=50
+  GET /api/MaintenanceType?IsActive=true&PageSize=50
+
+11.8 أخطاء شائعة يجب تجنبها
+-----------------------------
+  ✗ إرسال register بدون fullName و confirmPassword
+  ✗ استدعاء /api/Auth/change-username (غير موجود)
+  ✗ افتراض expenseTypeName يُعبّأ تلقائياً (قد يكون null)
+  ✗ إرسال status كنص "Active" بدل رقم 1
+  ✗ نسيان id في Update DTOs
+  ✗ عدم إرسال Authorization header
+
+11.9 Swagger
+-------------
+  متاح على: /swagger
+  يدعم اختبار API مع Bearer token
+
+================================================================================
+  نهاية التوثيق
+================================================================================
