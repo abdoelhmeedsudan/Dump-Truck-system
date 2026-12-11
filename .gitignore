@@ -6,3 +6,8 @@
 
 # Serilog log files
 **/logs/
+
+# Build output and IDE state
+**/bin/
+**/obj/
+**/.vs/
